@@ -221,9 +221,12 @@ for (const [from, to] of [
   ["node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-latin-600-normal.woff2", "assets/fonts/plex-sans-arabic-latin-600.woff2"],
   ["node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-latin-700-normal.woff2", "assets/fonts/plex-sans-arabic-latin-700.woff2"],
   ["node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2", "assets/fonts/jetbrains-mono.woff2"],
+  ["node_modules/@fontsource-variable/readex-pro/files/readex-pro-arabic-wght-normal.woff2", "assets/fonts/readex-pro-arabic.woff2"],
+  ["node_modules/@fontsource-variable/readex-pro/files/readex-pro-latin-wght-normal.woff2", "assets/fonts/readex-pro-latin.woff2"],
   // the Open Font License travels with the fonts
   ["node_modules/@fontsource/ibm-plex-sans-arabic/LICENSE", "assets/fonts/LICENSE-IBM-Plex-Sans-Arabic.txt"],
   ["node_modules/@fontsource-variable/jetbrains-mono/LICENSE", "assets/fonts/LICENSE-JetBrains-Mono.txt"],
+  ["node_modules/@fontsource-variable/readex-pro/LICENSE", "assets/fonts/LICENSE-Readex-Pro.txt"],
 ]) {
   const fromPath = path.join(root, from);
   if (fs.existsSync(fromPath)) fs.copyFileSync(fromPath, path.join(dist, to));

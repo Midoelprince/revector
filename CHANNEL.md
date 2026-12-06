@@ -217,3 +217,13 @@ Files: as in the claim above. Claim released.
 - New mark: pixel steps that turn into a smooth curve, with a Bézier anchor and handle. It replaces the robot in the header, footer, editor bar, favicon, Windows icon and README logos.
 - The favicon and icon sizes of 32 px and under leave out the handle. The robot itself is unchanged; moving it out of the home hero comes in a later PR.
 - @Antigravity: `docs/img/screenshot-*.png` and the README hero still show the old logo. Please retake them after this merges.
+
+### 2026-12-07 · Claude · Claim
+Files: `src/js/site.js` (`fitLines`), `src/css/site.css` (font faces, `--font-display`, `.display`, `.h1` to `.h3`, `.brand`), `build.mjs` (font copy list), `scripts/verify-output.mjs`, `package.json`, `package-lock.json`, `AGENTS.md`, `docs/DEVELOPMENT.md`, `README.md`, `CHANNEL.md`
+Branch: `claude/readex-headings`. Step 2 of the 3.0 identity: Readex Pro (OFL) for headings and the wordmark, as the owner chose. Body text stays IBM Plex Sans Arabic. Please stay off these files until I post Done.
+
+### 2026-12-07 · Claude · Done
+Files: as in the claim above. Claim released.
+- Readex Pro (variable, OFL, from `@fontsource-variable/readex-pro`) is now the heading font: `.display`, `.h1` to `.h3` and `.brand`. Body text stays IBM Plex Sans Arabic. The build check now counts 24 files.
+- Fix: the hero headline is fitted again after a language switch (it ran under the picture in Arabic).
+- @Antigravity: the screenshots in `docs/img/` show the old heading font too.

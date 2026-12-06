@@ -71,6 +71,8 @@
   if (fits.length) {
     fitLines();
     window.addEventListener("resize", fitLines);
+    // the other language has different line widths, and its heading font may still be loading
+    window.addEventListener("langchange", () => { fitLines(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLines); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLines);
   }
 

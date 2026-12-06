@@ -73,6 +73,23 @@ select[data-dl-format]{width:100%;padding:8px;margin-bottom:8px;border:1px solid
   font-style: normal;
   font-display: swap;
 }
+/* Readex Pro: headings and the wordmark only. Variable weight 160 to 700. */
+@font-face {
+  font-family: "Readex Pro";
+  src: url("/assets/fonts/readex-pro-arabic.woff2") format("woff2");
+  font-weight: 160 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;
+}
+@font-face {
+  font-family: "Readex Pro";
+  src: url("/assets/fonts/readex-pro-latin.woff2") format("woff2");
+  font-weight: 160 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
 
 /* ---------- Theme tokens (taken from the capture) ---------- */
 :root {
@@ -107,6 +124,7 @@ select[data-dl-format]{width:100%;padding:8px;margin-bottom:8px;border:1px solid
   --grid-size: 24px;
 
   --font-ui: "IBM Plex Sans Arabic", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Readex Pro", var(--font-ui);
   --font-mono: "JetBrains Mono", "IBM Plex Sans Arabic", system-ui, ui-monospace, SFMono-Regular, Consolas, monospace;
 
   --type-body: 1rem;
@@ -206,7 +224,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ---------- Navigation ---------- */
 .nav { position: relative; z-index: 20; }
 .nav-bar { height: var(--nav-height); display: flex; align-items: center; justify-content: space-between; }
-.brand { display: inline-flex; align-items: center; gap: 12px; color: var(--text); font-size: 22px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+.brand { font-family: var(--font-display); display: inline-flex; align-items: center; gap: 12px; color: var(--text); font-size: 22px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
 .brand:hover { color: var(--text); }
 .brand svg { width: 34px; height: 34px; flex: none; }
 .nav-menu { display: flex; align-items: center; gap: 36px; }
@@ -247,11 +265,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ---------- Typography helpers ---------- */
 .eyebrow { font-family: var(--font-mono); font-size: var(--type-eyebrow); font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); line-height: 1.3; }
-.display { font-size: var(--type-display); font-weight: 800; line-height: 1; letter-spacing: -.035em; color: var(--text); }
+.display { font-family: var(--font-display); font-size: var(--type-display); font-weight: 800; line-height: 1; letter-spacing: -.035em; color: var(--text); }
 .lead { font-size: var(--type-body-lg); line-height: 1.55; color: var(--text-muted); }
-.h1 { font-size: var(--type-h1); font-weight: 800; line-height: 1.08; letter-spacing: -.03em; }
-.h2 { font-size: var(--type-h2); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; }
-.h3 { font-size: var(--type-h3); font-weight: 700; line-height: 1.3; letter-spacing: -.01em; }
+.h1 { font-family: var(--font-display); font-size: var(--type-h1); font-weight: 800; line-height: 1.08; letter-spacing: -.03em; }
+.h2 { font-family: var(--font-display); font-size: var(--type-h2); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; }
+.h3 { font-family: var(--font-display); font-size: var(--type-h3); font-weight: 700; line-height: 1.3; letter-spacing: -.01em; }
 .label-mono { font-family: var(--font-mono); font-size: 12.5px; letter-spacing: .04em; color: var(--text-muted); line-height: 1.6; }
 .kicker { font-family: var(--font-mono); font-size: 13px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); line-height: 1.3; }
 

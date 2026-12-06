@@ -25,7 +25,10 @@ const required = [
   "assets/fonts/plex-sans-arabic-latin-600.woff2",
   "assets/fonts/plex-sans-arabic-latin-700.woff2",
   "assets/fonts/LICENSE-IBM-Plex-Sans-Arabic.txt",
-  "assets/fonts/jetbrains-mono.woff2"
+  "assets/fonts/jetbrains-mono.woff2",
+  "assets/fonts/readex-pro-arabic.woff2",
+  "assets/fonts/readex-pro-latin.woff2",
+  "assets/fonts/LICENSE-Readex-Pro.txt"
 ];
 
 const problems = [];

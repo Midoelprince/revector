@@ -17,7 +17,7 @@
 
 ```bash
 npm install
-npm run build          # must end with "Build check passed: 21 files in dist/."
+npm run build          # must end with "Build check passed: 24 files in dist/."
 node scripts/serve.mjs # http://127.0.0.1:4173
 ```
 
@@ -81,4 +81,4 @@ On Linux the packager needs Wine with 32-bit support and a display: `apt install
 
 ## Fonts
 
-Only IBM Plex Sans Arabic and JetBrains Mono (both SIL Open Font License) may be committed. Never commit the Thmanyah or KO Okies fonts: their licences forbid it.
+Only IBM Plex Sans Arabic, JetBrains Mono and Readex Pro (all SIL Open Font License) may be used. They come from npm (`@fontsource`) and are copied into `dist/` with their licences. Readex Pro is for headings and the wordmark only. Never commit the Thmanyah or KO Okies fonts: their licences forbid it.
