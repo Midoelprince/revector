@@ -66,7 +66,7 @@
 
   window.__degraded = async function (R, opts) {
     opts = Object.assign({ scale: 5, K: 2, blur: 0.8, quality: 0.6 }, opts || {});
-    const EX = window.RevectorExamples, rows = [];
+    const EX = window.RevectorBenchExamples || window.RevectorExamples, rows = [];
     for (const ex of EX.list) {
       const clean = EX.render(ex, opts.scale);
       const blurred = canvas(clean.width, clean.height), bc = blurred.getContext("2d");

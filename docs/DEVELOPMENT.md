@@ -39,7 +39,7 @@ npm run bench              # compares with scripts/bench-baseline.json; exit cod
 npm run bench -- --update  # writes the current numbers as the new baseline
 ```
 
-It opens the site in a headless Edge or Chrome (set `REVECTOR_BROWSER` to the browser's path if it is not found) and runs six suites:
+It opens the site in a headless Edge or Chrome (set `REVECTOR_BROWSER` to the browser's path if it is not found) and runs six suites. The `big`, `small` and `degraded` suites use the 12 example pictures of Revector 3.0, kept in `scripts/bench-examples.js`, so the numbers stay comparable when the showcase pictures in `src/js/examples.js` change.
 
 | Suite | What it traces | Metrics |
 |---|---|---|

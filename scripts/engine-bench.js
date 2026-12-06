@@ -11,7 +11,7 @@
 // example drawn directly at scale*K (the true geometry). Lower error is better.
 window.__bench = async function (opts) {
   opts = Object.assign({ scale: 7, K: 2, only: null, trace: {} }, opts || {});
-  const R = window.Revector, EX = window.RevectorExamples;
+  const R = window.Revector, EX = window.RevectorBenchExamples || window.RevectorExamples;
   const rows = [];
   let totErr = 0, totBad = 0, totNodes = 0, totMs = 0;
   for (const ex of EX.list) {

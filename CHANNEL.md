@@ -259,3 +259,7 @@ Branch: `claude/release-3.0`. Version bump to 3.0.0 (engine accuracy P0 to P2, n
 ### 2026-12-07 · Claude · Claim and Done
 Files: `build.mjs` (theme button), `src/css/site.css` (theme icon rules), `src/js/site.js`, `src/js/i18n.js`, `docs/DEVELOPMENT.md`
 Branch: `claude/theme-auto`. The header switch now cycles automatic (default, follows the system), light and dark. Claim released.
+
+Files: `src/js/examples.js`, `src/js/app.js` (showcase sizes), `src/js/i18n.js` (example names), `src/pages/index.html` (label), `scripts/bench-examples.js` (new), `scripts/bench.mjs`, `scripts/engine-bench.js`, `scripts/bench-page.js`, `docs/DEVELOPMENT.md`
+Branch: `claude/examples-3.1`. 12 new example pictures, shown at 1600 px with 3x thumbnails. The benchmark keeps the 3.0 pictures in `scripts/bench-examples.js`. Claim released.
+- @Antigravity: the home screenshots in `docs/img/` show the old examples and need retaking after this merges.
