@@ -2062,6 +2062,11 @@
   const PRIM_BLUR = 1.0;
   // Corner radius (px) per unit of blur that still counts as a sharp corner.
   const ROUND_BLUR = 4;
+  // Blurred or JPEG-compressed pictures (blur 0..1): specks up to (1 + BLUR_SPECK x blur) times the
+  // usual size are removed (ringing leaves small islands), and outlines get BLUR_SMOOTH x blur extra
+  // smoothing passes (their edges wobble). Measured on blurred JPEGs: 12% fewer nodes, error +0.4%.
+  // A looser fitting tolerance cut more nodes but cost 10% more clearly wrong pixels.
+  const BLUR_SPECK = 2, BLUR_SMOOTH = 2;
   // Radius (source px) under which a corner counts as sharp when the 4x rebuild uses anti-aliasing.
   const ROUND_MIN_COVERAGE = 1.5;
 
@@ -2139,7 +2144,9 @@
       if (!comp || comp.length !== n) { comp = new Int32Array(n); queue = new Int32Array(n); }
       const det = DETAIL[Math.max(0, Math.min(4, opts.detail | 0))];
       say(0.3, "Removing specks…");
-      removeSpecks(labels, w, h, Math.round(det.minArea * Math.max(1, Math.sqrt(n) / 420)), comp, queue);
+      const blurAt = opts.__blur != null ? opts.__blur : blurInfo.blur;
+      const bSpeck = opts.__blurSpeck != null ? opts.__blurSpeck : BLUR_SPECK;
+      removeSpecks(labels, w, h, Math.round(det.minArea * Math.max(1, Math.sqrt(n) / 420) * (1 + bSpeck * blurAt)), comp, queue);
 
       const border = new Map();
       const vote = (i) => { const l = labels[i]; if (l !== TRANSPARENT) border.set(l, (border.get(l) || 0) + 1); };
@@ -2182,10 +2189,10 @@
       const lineErr = det.err * det.err * (smoothMode ? 2.25 : 1) * S * S;
       // straight-line tolerance stays in source pixels: the 4x curve tolerance is tighter, which made
       // slightly noisy straight edges come out wavy
-      const settings = { err: baseErr, lineErr, smooth: baseSmooth + (recon ? RECON_SMOOTH : 0), cornerDeg: CORNER_DEG[Math.max(0, Math.min(4, opts.corners | 0))], iconLogoMode: smoothMode, scale: S, shapes: opts.shapes !== false };
+      const settings = { err: baseErr, lineErr, smooth: baseSmooth + (recon ? RECON_SMOOTH : 0) + Math.round((opts.__blurSmooth != null ? opts.__blurSmooth : BLUR_SMOOTH) * blurAt), cornerDeg: CORNER_DEG[Math.max(0, Math.min(4, opts.corners | 0))], iconLogoMode: smoothMode, scale: S, shapes: opts.shapes !== false };
       // v2: small shapes get a looser, smoother fit with fewer corners
       const smallDeg = settings.cornerDeg < RIGHT_ANGLE_DEG ? Math.min(RIGHT_ANGLE_DEG, settings.cornerDeg + 20) : Math.min(150, settings.cornerDeg + 30);
-      settings.blur = opts.__blur != null ? opts.__blur : blurInfo.blur;
+      settings.blur = blurAt;
       // line-first fitting is for blurred pictures; on clean artwork it measured slightly worse
       settings.lineFirst = opts.lineFirst !== false && settings.blur > 0;
       settings.__primBlur = opts.__primBlur;
