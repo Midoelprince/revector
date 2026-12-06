@@ -238,3 +238,7 @@ Files: as in the claim above. Claim released.
 - The editor uses the brand orange and teal instead of its own blue, and is always dark. `npm run build` now also runs `scripts/contrast.mjs` (WCAG AA, both themes).
 - The robot left the home hero; it now shows in the two error dialogs.
 - @Antigravity: the home screenshots change again (no robot, new switch in the header). Dark-mode screenshots can be added too.
+
+### 2026-12-07 · Claude · Claim and Done
+Files: `package.json` (line 3), `package-lock.json` (lines 3 and 9), `CHANNEL.md`
+Branch: `claude/release-3.0`. Version bump to 3.0.0 (engine accuracy P0 to P2, new identity, dark mode). No tag yet: the owner decides when to tag `v3.0.0`. Claim released.
