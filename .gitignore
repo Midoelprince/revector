@@ -3,3 +3,4 @@ release/
 dist/
 build/
 out/
+bench-results.json

@@ -25,7 +25,30 @@ If the build fails with a missing font after you switch branches, run `npm insta
 
 ## Engine tests
 
-After you change `src/js/vectorize.js`:
+After you change `src/js/vectorize.js`, run the automated benchmark:
+
+```bash
+npm run build
+npm run bench              # compares with scripts/bench-baseline.json; exit code 1 = a metric got worse
+npm run bench -- --update  # writes the current numbers as the new baseline
+```
+
+It opens the site in a headless Edge or Chrome (set `REVECTOR_BROWSER` to the browser's path if it is not found) and runs six suites:
+
+| Suite | What it traces | Metrics |
+|---|---|---|
+| `big` | The 12 examples at 7x (over 800 px) | `err`, `bad`, `nodes` |
+| `small` | The 12 examples at 3x (the 4x rebuild path) | `err`, `bad`, `nodes` |
+| `degraded` | The examples at 5x, blurred 0.8 px and saved as JPEG (quality 0.6) | `err`, `bad`, `edge`, `nodes` |
+| `tiny` | A star and a badge icon at 32, 48 and 64 px | `err`, `bad`, `edge`, `nodes` |
+| `shapes` | `shapes-test.js` at 900 and 220 px | `wrong` (shapes with the wrong mix of lines and curves), `freeLines` (straight lines in free-form shapes) |
+| `sign` | `sign-test.js`, 4 seeds, straight and rotated | `wobble`, `bias`, `err`, `bad`, `nodes` |
+
+Lower is better for every metric. `edge` is the mean distance in source pixels between the traced and the true boundaries. A metric fails when it is more than 2% worse than the baseline (5% for `nodes`). The full per-picture numbers go to `bench-results.json`, which git ignores.
+
+The numbers depend a little on the browser and its version. If `main` itself does not pass on your machine, run `npm run bench -- --update` on `main` first, then switch to your branch. Commit a new baseline only in a PR whose change is meant to move the numbers, and say why in the PR.
+
+To look at one suite by hand:
 
 1. Copy `scripts/engine-bench.js`, `scripts/shapes-test.js` and `scripts/sign-test.js` into `dist/assets/`.
 2. Serve the site.

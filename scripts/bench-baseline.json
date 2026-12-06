@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-06",
+  "suites": {
+    "big": {
+      "err": 12.42,
+      "bad": 274.9,
+      "nodes": 1190
+    },
+    "small": {
+      "err": 19.37,
+      "bad": 450.5,
+      "nodes": 1931
+    },
+    "degraded": {
+      "err": 45.03,
+      "bad": 527.8,
+      "edge": 0.833,
+      "nodes": 2763
+    },
+    "tiny": {
+      "err": 31.59,
+      "bad": 927.6,
+      "edge": 0.108,
+      "nodes": 78
+    },
+    "shapes": {
+      "wrong": 0,
+      "freeLines": 34
+    },
+    "sign": {
+      "wobble": 0.134,
+      "bias": 0.463,
+      "err": 32.734,
+      "bad": 164.713,
+      "nodes": 346.875
+    }
+  }
+}
