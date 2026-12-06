@@ -208,6 +208,8 @@
   // Pictures smaller than RECON_MAX on their longest side are rebuilt at RECON_SCALE x before
   // tracing: bilateral denoise -> Otsu snap (binarizeImageData) -> clustering -> per-color signed
   // distance fields, smoothed without letting any source pixel change color, interpolated at 4x.
+  // Next to a border the field takes its value from the anti-aliasing (makeCoverage), so the border
+  // keeps its sub-pixel position instead of snapping to the pixel grid.
   const RECON_MAX = 800, RECON_SCALE = 4;
   // Straight pixel runs at least this long get their edge placed from the anti-aliasing (shorter
   // runs belong to slanted or curved edges, where the run midpoints already sit on the edge).
@@ -334,7 +336,10 @@
   // corner (square windows became blobs); 0.3 keeps squares square and still smooths diagonals
   const SDF_SIGMA = 0.3;
   const SDF_CLAMP = 3.5, SDF_EPS = 0.05;
-  function colorSdf(labels, w, h, lab, box) {
+  // cov (optional): cov(sourceIndex, lab) = share of lab's colour inside that pixel, or -1 when unclear.
+  // On pixels right next to the border it replaces the +-0.5 of the binary field, so the border keeps
+  // the sub-pixel position the anti-aliasing shows.
+  function colorSdf(labels, w, h, lab, box, cov) {
     const [x0, y0, x1, y1] = box, bw = x1 - x0, bh = y1 - y0, m = bw * bh;
     const fin = new Float64Array(m), fout = new Float64Array(m);
     for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
@@ -344,7 +349,11 @@
     edt2d(fin, bw, bh); edt2d(fout, bw, bh);
     const s = new Float32Array(m);
     for (let i = 0; i < m; i++) {
-      const v = fout[i] === 0 ? Math.sqrt(fin[i]) - 0.5 : 0.5 - Math.sqrt(fout[i]);
+      let v = fout[i] === 0 ? Math.sqrt(fin[i]) - 0.5 : 0.5 - Math.sqrt(fout[i]);
+      if (cov && (fin[i] === 1 || fout[i] === 1)) {
+        const c = cov((((i / bw) | 0) + y0) * w + (i % bw) + x0, lab);
+        if (c >= 0) v = c - 0.5;
+      }
       s[i] = v > SDF_CLAMP ? SDF_CLAMP : v < -SDF_CLAMP ? -SDF_CLAMP : v;
     }
     const rad = Math.ceil(SDF_SIGMA * 2), k = [];
@@ -368,7 +377,7 @@
 
   // Rebuilds a label map at S x: each output pixel takes the color whose smoothed distance field,
   // bilinearly interpolated, is highest there.
-  function reconstructLabels(labels, w, h, S) {
+  function reconstructLabels(labels, w, h, S, cov) {
     const W = w * S, H = h * S, out = new Uint8Array(W * H);
     const boxes = new Map();
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -380,7 +389,7 @@
     const pad = 6, fields = new Map();
     if (boxes.size > 1) boxes.forEach((b, l) => {
       const box = [Math.max(0, b[0] - pad), Math.max(0, b[1] - pad), Math.min(w, b[2] + pad + 1), Math.min(h, b[3] + pad + 1)];
-      fields.set(l, { box, s: colorSdf(labels, w, h, l, box) });
+      fields.set(l, { box, s: colorSdf(labels, w, h, l, box, cov) });
     });
     const at = (l, x, y) => {
       const F = fields.get(l), [x0, y0, x1, y1] = F.box;
@@ -1553,7 +1562,7 @@
       }
       hw -= bestFit.inset; hh -= bestFit.inset; r = bestFit.r;
       // blur rounds every corner a little: on a blurred picture a small radius is the blur, not the design
-      if (r < (1.0 + (settings.__roundBlur != null ? settings.__roundBlur : ROUND_BLUR) * (settings.blur || 0)) * sc) r = 0;
+      if (r < ((settings.roundMin || 1.0) + (settings.__roundBlur != null ? settings.__roundBlur : ROUND_BLUR) * (settings.blur || 0)) * sc) r = 0;
       const e = accept((x, y) => { const dx = x - cx, dy = y - cy; return roundRectDist(dx * cs + dy * sn, -dx * sn + dy * cs, hw, hh, r); });
       if (e < Infinity) cands.push({ e, path: () => primitivePath(roundRectSegs(hw, hh, r), cx, cy, th, ccw) });
     }
@@ -1791,23 +1800,53 @@
   // labels runs along the pixel grid; the anti-aliased colours of the pixels on both sides tell
   // how far the real edge sits from that grid line. Colours are compared premultiplied by alpha,
   // so soft edges against transparency work the same way.
-  function makeRefiner(labels, data, w, h, colorOf, minRun) {
-    const MAXSHIFT = 0.6;
-    const pre = (i) => { const p = i * 4, a = data[p + 3] / 255; return [data[p] * a, data[p + 1] * a, data[p + 2] * a, data[p + 3]]; };
+  function premulAt(data, i) { const p = i * 4, a = data[p + 3] / 255; return [data[p] * a, data[p + 1] * a, data[p + 2] * a, data[p + 3]]; }
+  // share of colour cb inside pixel colour p that otherwise belongs to ca, or -1 when unclear
+  function mixShare(p, ca, cb) {
+    const d0 = cb[0] - ca[0], d1 = cb[1] - ca[1], d2 = cb[2] - ca[2], d3 = cb[3] - ca[3];
+    const dd = d0 * d0 + d1 * d1 + d2 * d2 + d3 * d3;
+    if (dd < 1600) return -1;
+    const e0 = p[0] - ca[0], e1 = p[1] - ca[1], e2 = p[2] - ca[2], e3 = p[3] - ca[3];
+    const t = (e0 * d0 + e1 * d1 + e2 * d2 + e3 * d3) / dd;
+    const r0 = e0 - t * d0, r1 = e1 - t * d1, r2 = e2 - t * d2, r3 = e3 - t * d3;
+    // a pixel far off the line between the two colours is mixed with something else: skip it
+    if (r0 * r0 + r1 * r1 + r2 * r2 + r3 * r3 > 0.06 * dd + 900) return -1;
+    return t < 0 ? 0 : t > 1 ? 1 : t;
+  }
+
+  // Coverage for the 4x rebuild of small pictures: share of label lab's colour inside source pixel i,
+  // read from the anti-aliasing against the one other label next to it; -1 when unclear (a third
+  // colour nearby, colours too close, or the pixel is not a clean mix of the two).
+  function makeCoverage(labels, data, w, h, colorOf) {
     const pal = new Map();
     const col = (l) => { let c = pal.get(l); if (!c) { c = colorOf(l); pal.set(l, c); } return c; };
-    // share of colour cb inside pixel colour p that otherwise belongs to ca, or -1 when unclear
-    function frac(p, ca, cb) {
-      const d0 = cb[0] - ca[0], d1 = cb[1] - ca[1], d2 = cb[2] - ca[2], d3 = cb[3] - ca[3];
-      const dd = d0 * d0 + d1 * d1 + d2 * d2 + d3 * d3;
-      if (dd < 1600) return -1;
-      const e0 = p[0] - ca[0], e1 = p[1] - ca[1], e2 = p[2] - ca[2], e3 = p[3] - ca[3];
-      const t = (e0 * d0 + e1 * d1 + e2 * d2 + e3 * d3) / dd;
-      const r0 = e0 - t * d0, r1 = e1 - t * d1, r2 = e2 - t * d2, r3 = e3 - t * d3;
-      // a pixel far off the line between the two colours is mixed with something else: skip it
-      if (r0 * r0 + r1 * r1 + r2 * r2 + r3 * r3 > 0.06 * dd + 900) return -1;
-      return t < 0 ? 0 : t > 1 ? 1 : t;
-    }
+    return (i, lab) => {
+      const own = labels[i], x = i % w, y = (i / w) | 0;
+      // k = sides of the pixel that face the other colour. With two (a corner, or a step of a
+      // slanted edge) the pixel holds the overlap of two half-planes, about the product of their
+      // coverages; the field wants one half-plane's, so take the square root (else corners round off).
+      let other = -1, k = 0;
+      for (const j of [x > 0 ? i - 1 : -1, x + 1 < w ? i + 1 : -1, y > 0 ? i - w : -1, y + 1 < h ? i + w : -1]) {
+        if (j < 0 || (labels[j] === lab) === (own === lab)) continue;
+        k++; if (own === lab) { if (other >= 0 && labels[j] !== other) return -1; other = labels[j]; }
+      }
+      if (k < 1 || k > 2) return -1;
+      const p = premulAt(data, i);
+      if (own !== lab) {
+        const t = mixShare(p, col(own), col(lab));
+        return t < 0 ? -1 : k === 2 ? 1 - Math.sqrt(1 - t) : t;
+      }
+      const t = mixShare(p, col(lab), col(other));
+      return t < 0 ? -1 : k === 2 ? Math.sqrt(1 - t) : 1 - t;
+    };
+  }
+
+  function makeRefiner(labels, data, w, h, colorOf, minRun) {
+    const MAXSHIFT = 0.6;
+    const pre = (i) => premulAt(data, i);
+    const pal = new Map();
+    const col = (l) => { let c = pal.get(l); if (!c) { c = colorOf(l); pal.set(l, c); } return c; };
+    const frac = mixShare;
     // offset of the edge between pixel A and pixel B, measured from their shared side towards B
     function pair(ia, ib) {
       const la = labels[ia], lb = labels[ib];
@@ -2017,6 +2056,8 @@
   const PRIM_BLUR = 1.0;
   // Corner radius (px) per unit of blur that still counts as a sharp corner.
   const ROUND_BLUR = 4;
+  // Radius (source px) under which a corner counts as sharp when the 4x rebuild uses anti-aliasing.
+  const ROUND_MIN_COVERAGE = 1.5;
 
   function createSession(img) {
     const w = img.width, h = img.height, n = w * h;
@@ -2107,17 +2148,19 @@
       let bgCluster = -1, bcv = 0;
       bcount.forEach((v, i) => { if (v > bcv) { bcv = v; bgCluster = i; } });
 
+      const colorOf = (l) => l === TRANSPARENT || l === OUTSIDE || !gcolor[l] ? [0, 0, 0, 0] : [gcolor[l][0], gcolor[l][1], gcolor[l][2], 255];
+      const subpixel = opts.subpixel !== false;
       let tl = labels, tw = w, th = h, tc = comp, tq = queue;
       if (recon) {
         tw = w * S; th = h * S;
         if (!hiComp || hiComp.length !== tw * th) { hiComp = new Int32Array(tw * th); hiQueue = new Int32Array(tw * th); }
         tc = hiComp; tq = hiQueue;
         // the 4x map depends only on the source labels, so slider changes reuse it
-        const reconKey = q.key + "|" + groupOf.join(",") + "|" + (stacked ? Array.from(transparent).join(",") : "") + "|" + det.minArea;
+        const reconKey = q.key + "|" + groupOf.join(",") + "|" + (stacked ? Array.from(transparent).join(",") : "") + "|" + det.minArea + "|" + subpixel;
         if (reconCache && reconCache.key === reconKey) tl = reconCache.labels;
         else {
           say(0.34, "Reconstructing edges…");
-          tl = reconstructLabels(labels, w, h, S);
+          tl = reconstructLabels(labels, w, h, S, subpixel ? makeCoverage(labels, data, w, h, colorOf) : null);
           removeSpecks(tl, tw, th, (S * S) >> 1, tc, tq);
           reconCache = { key: reconKey, labels: tl };
         }
@@ -2141,7 +2184,9 @@
       settings.lineFirst = opts.lineFirst !== false && settings.blur > 0;
       settings.__primBlur = opts.__primBlur;
       settings.__roundBlur = opts.__roundBlur;
-      settings.small = { __roundBlur: settings.__roundBlur, __primBlur: settings.__primBlur, blur: settings.blur, lineFirst: settings.lineFirst, err: settings.err * 2, lineErr: settings.lineErr * 2, smooth: settings.smooth + 1, cornerDeg: smallDeg, iconLogoMode: smoothMode, scale: S, shapes: settings.shapes };
+      // the anti-aliasing coverage on the 4x path rounds a sharp corner by about a pixel: keep it sharp
+      settings.roundMin = recon && subpixel ? ROUND_MIN_COVERAGE : 1.0;
+      settings.small = { roundMin: settings.roundMin, __roundBlur: settings.__roundBlur, __primBlur: settings.__primBlur, blur: settings.blur, lineFirst: settings.lineFirst, err: settings.err * 2, lineErr: settings.lineErr * 2, smooth: settings.smooth + 1, cornerDeg: smallDeg, iconLogoMode: smoothMode, scale: S, shapes: settings.shapes };
       // Adaptive simplification: a border between two colours that barely differ is poorly pinned
       // down by the pixels (noise moves it about), so it gets up to 3x the fitting tolerance.
       if (opts.adaptive !== false) {
@@ -2152,8 +2197,7 @@
           return d >= SOFT_HI ? 1 : d <= SOFT_LO ? SOFT_MAX : 1 + (SOFT_MAX - 1) * (SOFT_HI - d) / (SOFT_HI - SOFT_LO);
         };
       }
-      if (S === 1 && opts.subpixel !== false) {
-        const colorOf = (l) => l === TRANSPARENT || l === OUTSIDE || !gcolor[l] ? [0, 0, 0, 0] : [gcolor[l][0], gcolor[l][1], gcolor[l][2], 255];
+      if (S === 1 && subpixel) {
         settings.refine = settings.small.refine = makeRefiner(tl, data, w, h, colorOf, opts.subpixelMinRun || SUBPIXEL_MIN_RUN);
       }
 
