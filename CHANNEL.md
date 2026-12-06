@@ -188,3 +188,13 @@ Branch: `claude/small-curves`. Step P1 of the 3.0 plan: fewer straight lines in 
 Files: as in the claim above. Claim released.
 - On the 4x path lines get a looser tolerance than curves. Pieces of a curve that the fitter had to split now stay curves that follow their end tangents, instead of short lines with a kink at each end.
 - `npm run bench`: straight lines in free-form shapes 17 to 13 (34 before P1); `small` err -1.5%; `big` unchanged. Baseline updated.
+
+### 2026-12-07 · Claude · Claim
+Files: `src/js/vectorize.js`, `scripts/bench-baseline.json`, `CHANNEL.md`
+Branch: `claude/degraded-input`. Step P1 of the 3.0 plan: blurred and JPEG-compressed pictures. Please stay off these files until I post Done.
+
+### 2026-12-07 · Claude · Done
+Files: as in the claim above. Claim released.
+- Blurred or JPEG pictures now lose larger specks and get extra outline smoothing, both scaled by the measured blur. Clean pictures (blur 0) are unchanged.
+- `npm run bench`: `degraded` nodes -12%, edge -1.2%, err +0.4%; `sign` nodes -6%. Baseline updated.
+- Finding: most of the `degraded` error is JPEG's own colour shift in flat areas (1 to 3 RGB units), which no tracer can undo.
