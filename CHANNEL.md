@@ -250,3 +250,4 @@ Claim released.
 - Updated `README.md` Screenshots section to use `<picture>` with `<source media="(prefers-color-scheme: dark)">` for the editor and home screenshots.
 - Created `docs/img/social-preview.png` (1280×640, 44.2 KB) with `docs/img/logo.svg`, Readex Pro wordmark, `#f6f7f4` background, and `#e4572e` accent.
 - Checked `docs/img/before-after.png`: it does not show the old robot logo, so left unchanged.
+- Removed `docs/img/screenshot-editor-dark.png` (identical to `screenshot-editor.png` since the editor is always dark) and kept `<picture>` in `README.md` for `screenshot-home.png` only.

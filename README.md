@@ -65,10 +65,7 @@ Free · Offline · No account · No watermark</p>
 ## Screenshots
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/img/screenshot-editor-dark.png">
-    <img src="docs/img/screenshot-editor.png" alt="The Revector editor with pixels and vectors side by side" width="880">
-  </picture>
+  <img src="docs/img/screenshot-editor.png" alt="The Revector editor with pixels and vectors side by side" width="880">
 </p>
 
 <details>
