@@ -251,3 +251,7 @@ Claim released.
 - Created `docs/img/social-preview.png` (1280×640, 44.2 KB) with `docs/img/logo.svg`, Readex Pro wordmark, `#f6f7f4` background, and `#e4572e` accent.
 - Checked `docs/img/before-after.png`: it does not show the old robot logo, so left unchanged.
 - Removed `docs/img/screenshot-editor-dark.png` (identical to `screenshot-editor.png` since the editor is always dark) and kept `<picture>` in `README.md` for `screenshot-home.png` only.
+
+### 2026-12-07 · Claude · Claim and Done
+Files: `package.json` (line 3), `package-lock.json` (lines 3 and 9), `CHANNEL.md`
+Branch: `claude/release-3.0`. Version bump to 3.0.0 (engine accuracy P0 to P2, new identity, dark mode). No tag yet: the owner decides when to tag `v3.0.0`. Claim released.
