@@ -1962,6 +1962,102 @@
     };
   }
 
+  // Curve refinement: a fitted cubic follows the pixel staircase, which is up to half a pixel off the
+  // real edge. The anti-aliasing tells where the edge really is: along the curve's normal, the edge
+  // sits where the picture is half one colour and half the other. Each cubic's two inner control
+  // points are re-solved (least squares, ends and tangent directions free) to pass through those
+  // points. Ends stay put, so shared borders and corners still meet. Skipped when unclear.
+  const CR_MIN_SIZE = 100, CR_SAMPLES = 10, CR_REACH = 1.5, CR_STEP = 0.25, CR_MAXMOVE = 0.9, CR_MIN = 5;
+  function makeCurveRefiner(data, w, h, S, colorOf) {
+    const pal = new Map();
+    const col = (l) => { let c = pal.get(l); if (!c) { c = colorOf(l); pal.set(l, c); } return c; };
+    const px4 = [0, 0, 0, 0]; // reused: mixShare reads it before the next call
+    // premultiplied colour at a point in source pixels (bilinear between pixel centres)
+    function at(x, y) {
+      x -= 0.5; y -= 0.5;
+      const x0 = Math.max(0, Math.min(w - 1, Math.floor(x))), y0 = Math.max(0, Math.min(h - 1, Math.floor(y)));
+      const x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1);
+      const fx = Math.max(0, Math.min(1, x - x0)), fy = Math.max(0, Math.min(1, y - y0));
+      const pa = (y0 * w + x0) * 4, pb = (y0 * w + x1) * 4, pc = (y1 * w + x0) * 4, pd = (y1 * w + x1) * 4;
+      const wa = (1 - fx) * (1 - fy) * data[pa + 3] / 255, wb = fx * (1 - fy) * data[pb + 3] / 255, wc = (1 - fx) * fy * data[pc + 3] / 255, wd = fx * fy * data[pd + 3] / 255;
+      for (let k = 0; k < 3; k++) px4[k] = data[pa + k] * wa + data[pb + k] * wb + data[pc + k] * wc + data[pd + k] * wd;
+      px4[3] = (wa + wb + wc + wd) * 255;
+      return px4;
+    }
+    // signed distance (source pixels) along n from p to where the share of cb crosses one half
+    function crossing(px, py, nx, ny, ca, cb) {
+      let prev = null, prevD = 0, best = null;
+      for (let d = -CR_REACH; d <= CR_REACH + 1e-9; d += CR_STEP) {
+        const t = mixShare(at(px + nx * d, py + ny * d), ca, cb);
+        if (t < 0) { prev = null; continue; }
+        if (prev !== null && (prev - 0.5) * (t - 0.5) <= 0 && prev !== t) {
+          const z = prevD + (0.5 - prev) / (t - prev) * CR_STEP;
+          if (best === null || Math.abs(z) < Math.abs(best)) best = z;
+        }
+        prev = t; prevD = d;
+      }
+      return best;
+    }
+    // la, lb: the labels on the two sides of the whole border; or sideAt(x, y) (grid units) gives the
+    // label at a point, read on both sides of each curve (stacked layers, whose outline borders many colours)
+    return function refine(f, la, lb, sideAt) {
+      let ca = null, cb = null;
+      if (!sideAt) {
+        if (la === lb || la >= OUTSIDE || lb >= OUTSIDE) return f;
+        ca = col(la); cb = col(lb);
+        if (!ca[3] || !cb[3]) return f;
+      }
+      let p0 = f.start, out = null;
+      for (let s = 0; s < f.segs.length; s++) {
+        const seg = f.segs[s];
+        if (!seg.c) { p0 = seg.l; continue; }
+        const P0 = [p0[0] / S, p0[1] / S], P1 = [seg.c[0] / S, seg.c[1] / S], P2 = [seg.c[2] / S, seg.c[3] / S], P3 = [seg.c[4] / S, seg.c[5] / S];
+        p0 = [seg.c[4], seg.c[5]];
+        if (sideAt) {
+          // the two colours one pixel either side of the curve's middle
+          const mx = 0.125 * P0[0] + 0.375 * P1[0] + 0.375 * P2[0] + 0.125 * P3[0], my = 0.125 * P0[1] + 0.375 * P1[1] + 0.375 * P2[1] + 0.125 * P3[1];
+          const tx = P3[0] + P2[0] - P1[0] - P0[0], ty = P3[1] + P2[1] - P1[1] - P0[1], tl = Math.hypot(tx, ty);
+          if (tl < 1e-6) continue;
+          const a = sideAt((mx - ty / tl) * S, (my + tx / tl) * S), b = sideAt((mx + ty / tl) * S, (my - tx / tl) * S);
+          if (a === b || a >= OUTSIDE || b >= OUTSIDE) continue;
+          ca = col(a); cb = col(b);
+          if (!ca[3] || !cb[3]) continue;
+        }
+        let a11 = 0, a12 = 0, a22 = 0, r1x = 0, r1y = 0, r2x = 0, r2y = 0, k = 0;
+        for (let i = 1; i < CR_SAMPLES; i++) {
+          const t = i / CR_SAMPLES, u = 1 - t;
+          const bx = u * u * u * P0[0] + 3 * u * u * t * P1[0] + 3 * u * t * t * P2[0] + t * t * t * P3[0];
+          const by = u * u * u * P0[1] + 3 * u * u * t * P1[1] + 3 * u * t * t * P2[1] + t * t * t * P3[1];
+          let dx = 3 * u * u * (P1[0] - P0[0]) + 6 * u * t * (P2[0] - P1[0]) + 3 * t * t * (P3[0] - P2[0]);
+          let dy = 3 * u * u * (P1[1] - P0[1]) + 6 * u * t * (P2[1] - P1[1]) + 3 * t * t * (P3[1] - P2[1]);
+          const L = Math.hypot(dx, dy);
+          if (L < 1e-6) continue;
+          const nx = -dy / L, ny = dx / L, z = crossing(bx, by, nx, ny, ca, cb);
+          if (z === null) continue;
+          const qx = bx + nx * z, qy = by + ny * z;
+          const b1 = 3 * u * u * t, b2 = 3 * u * t * t, b0 = u * u * u, b3 = t * t * t;
+          const rx = qx - b0 * P0[0] - b3 * P3[0], ry = qy - b0 * P0[1] - b3 * P3[1];
+          a11 += b1 * b1; a12 += b1 * b2; a22 += b2 * b2; r1x += b1 * rx; r1y += b1 * ry; r2x += b2 * rx; r2y += b2 * ry; k++;
+        }
+        if (k < CR_MIN) continue;
+        const det = a11 * a22 - a12 * a12;
+        if (Math.abs(det) < 1e-9) continue;
+        const N1 = [(a22 * r1x - a12 * r2x) / det, (a22 * r1y - a12 * r2y) / det];
+        const N2 = [(a11 * r2x - a12 * r1x) / det, (a11 * r2y - a12 * r1y) / det];
+        // keep the change small: the new curve may move at most CR_MAXMOVE source pixels anywhere
+        let move = 0;
+        for (let i = 1; i < 8; i++) {
+          const t = i / 8, b1 = 3 * (1 - t) * (1 - t) * t, b2 = 3 * (1 - t) * t * t;
+          move = Math.max(move, Math.hypot(b1 * (N1[0] - P1[0]) + b2 * (N2[0] - P2[0]), b1 * (N1[1] - P1[1]) + b2 * (N2[1] - P2[1])));
+        }
+        if (move > CR_MAXMOVE) continue;
+        if (!out) out = f.segs.slice();
+        out[s] = { c: [N1[0] * S, N1[1] * S, N2[0] * S, N2[1] * S, seg.c[4], seg.c[5]] };
+      }
+      return out ? Object.assign({}, f, { segs: out }) : f;
+    };
+  }
+
   function reverseFit(f) {
     const pts = [f.start];
     for (const s of f.segs) pts.push(s.l ? [s.l[0], s.l[1]] : [s.c[4], s.c[5]]);
@@ -2052,6 +2148,7 @@
           let fitWith = (ch.closed && settings.small && Math.abs(area) / 2 < SMALL_AREA * settings.scale * settings.scale) ? settings.small : settings;
           if (settings.softness) fitWith = softer(fitWith, settings.softness(sidesOf(seq[0], seq[1])));
           f = fitPolyline(pxs, pys, ch.closed, fitWith);
+          if (settings.curveRefine) { const sd = sidesOf(seq[0], seq[1]); f = settings.curveRefine(f, sd[0], sd[1]); }
           if (ch.closed) f = { start: f.start, segs: f.segs, closed: true };
           fitted.set(key, f);
           nodes += f.segs.length;
@@ -2070,6 +2167,7 @@
   // ---------------- 6b. stacked ----------------
   function traceStacked(labels, w, h, order, settings, comp, queue, say) {
     const n = w * h, mask = new Uint8Array(n), mlab = new Uint8Array(n);
+    const labelAt = (x, y) => { x = Math.floor(x); y = Math.floor(y); return x < 0 || y < 0 || x >= w || y >= h ? OUTSIDE : labels[y * w + x]; };
     const rank = new Int16Array(256).fill(-1);
     order.forEach((l, r) => { rank[l] = r; });
     const out = [];
@@ -2098,7 +2196,8 @@
         let area = 0;
         for (let i = 0; i < len; i++) { pxs[i] = buf[i] % W; pys[i] = (buf[i] / W) | 0; }
         for (let i = 0; i < len; i++) { const j = (i + 1) % len; area += pxs[i] * pys[j] - pxs[j] * pys[i]; }
-        const f = fitPolyline(pxs, pys, true, (settings.small && Math.abs(area) / 2 < SMALL_AREA * settings.scale * settings.scale) ? settings.small : settings);
+        let f = fitPolyline(pxs, pys, true, (settings.small && Math.abs(area) / 2 < SMALL_AREA * settings.scale * settings.scale) ? settings.small : settings);
+        if (settings.curveRefine) f = settings.curveRefine(f, 0, 0, labelAt);
         nodes += f.segs.length;
         let sh = shapes.get(cid);
         if (!sh) { sh = { contours: [], area: 0 }; shapes.set(cid, sh); }
@@ -2313,6 +2412,8 @@
       if (S === 1 && subpixel) {
         settings.refine = settings.small.refine = makeRefiner(tl, data, w, h, colorOf, opts.subpixelMinRun || SUBPIXEL_MIN_RUN);
       }
+      // icons under 100 px have too few anti-aliased pixels per curve: refining measured worse there
+      if (subpixel && opts.curveRefine !== false && Math.max(w, h) >= CR_MIN_SIZE) settings.curveRefine = makeCurveRefiner(data, w, h, S, colorOf);
 
       let layers = [], nodes = 0;
       if (stacked) {
