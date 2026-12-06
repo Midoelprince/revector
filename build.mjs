@@ -67,7 +67,7 @@ function curveBackdrop() {
   const rings = [];
   for (let i = 0; i < 7; i++) {
     const rx = 60 + i * 34, ry = 50 + i * 30;
-    rings.push(`<ellipse cx="420" cy="330" rx="${rx}" ry="${ry}" fill="none" stroke="rgba(18,24,43,${(0.13 - i * 0.012).toFixed(3)})" stroke-width="1.2"/>`);
+    rings.push(`<ellipse cx="420" cy="330" rx="${rx}" ry="${ry}" fill="none" stroke="currentColor" stroke-opacity="${(0.13 - i * 0.012).toFixed(3)}" stroke-width="1.2"/>`);
   }
   const lines = [
     "M760 -20 C 770 120, 640 160, 600 260 S 650 420, 760 470 S 900 560, 900 700",
@@ -76,7 +76,7 @@ function curveBackdrop() {
     "M520 960 C 560 820, 700 760, 760 640 S 880 520, 960 520",
     "M600 140 L 900 20", "M620 170 L 960 60", "M640 600 C 700 560, 800 540, 960 560"
   ];
-  return `<svg viewBox="0 0 960 960" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">${rings.join("")}${lines.map((d) => `<path d="${d}"/>`).join("")}<rect x="413" y="160" width="7" height="7"/><rect x="760" y="134" width="7" height="7"/><rect x="590" y="380" width="7" height="7"/><circle cx="840" cy="420" r="4" fill="#f6f7f4" stroke="rgba(18,24,43,.2)"/></svg>`;
+  return `<svg viewBox="0 0 960 960" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">${rings.join("")}${lines.map((d) => `<path d="${d}"/>`).join("")}<rect x="413" y="160" width="7" height="7"/><rect x="760" y="134" width="7" height="7"/><rect x="590" y="380" width="7" height="7"/><circle cx="840" cy="420" r="4"/></svg>`;
 }
 
 function nav(active) {
@@ -94,6 +94,7 @@ function nav(active) {
           ${link("/#faq-title", "FAQ", "faq")}
         </ul>
         <div class="nav-account">
+          <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" focusable="false"><path class="moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg></button>
           <button type="button" class="nav-link lang-ar" data-lang-switch>العربية</button>
           <div class="lang">
             <button class="lang-toggle" type="button" aria-expanded="false" aria-haspopup="true" aria-label="Language: English">${langIcon}</button>
@@ -137,7 +138,8 @@ function layout({ title, description, body, active, scripts = [] }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <meta name="description" content="${description}">
-<meta name="theme-color" content="#f6f7f4">
+<meta name="theme-color" content="#f6f7f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1222" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/fonts/plex-sans-arabic-latin-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/plex-sans-arabic-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
