@@ -76,7 +76,7 @@
       const src = canvas(clean.width, clean.height); src.getContext("2d").drawImage(jpg, 0, 0);
       const truth = canvas(clean.width * opts.K, clean.height * opts.K), tc = truth.getContext("2d");
       tc.scale(opts.scale * opts.K, opts.scale * opts.K); ex.draw(tc, ex.w, ex.h);
-      rows.push(Object.assign({ name: ex.name }, await score(R, src, truth, opts.K)));
+      rows.push(Object.assign({ name: ex.name }, await score(R, src, truth, opts.K, opts.trace)));
     }
     return { total: total(rows), rows };
   };
