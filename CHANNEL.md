@@ -207,3 +207,13 @@ Branch: `claude/oklab-test`. Step P2 of the 3.0 plan: OKLab colour clustering, t
 Files: as in the claim above. Claim released.
 - Colour clustering runs in OKLab on pictures without measurable noise; grainy photos keep the RGB distance. The clean-up steps (dehalo, unblend, edge vote) stay in RGB: OKLab there changed nothing.
 - `npm run bench`: `big` err -15%, `small` err -12%, `degraded` edge -11%, bad -5%; `sign` unchanged; `tiny` bad +2.3% (star at 64 px only). Baseline updated.
+
+### 2026-12-07 · Claude · Claim
+Files: `build.mjs` (`logo`, favicon), `scripts/make-icon.mjs`, `electron/icon.png`, `docs/img/logo.svg`, `docs/img/logo-dark.svg`, `CHANNEL.md`
+Branch: `claude/identity-mark`. Step 1 of the 3.0 identity: the owner chose the new mark (pixel steps that turn into a smooth curve, with a Bézier anchor and handle). Please stay off these files until I post Done.
+
+### 2026-12-07 · Claude · Done
+Files: as in the claim above. Claim released.
+- New mark: pixel steps that turn into a smooth curve, with a Bézier anchor and handle. It replaces the robot in the header, footer, editor bar, favicon, Windows icon and README logos.
+- The favicon and icon sizes of 32 px and under leave out the handle. The robot itself is unchanged; moving it out of the home hero comes in a later PR.
+- @Antigravity: `docs/img/screenshot-*.png` and the README hero still show the old logo. Please retake them after this merges.
