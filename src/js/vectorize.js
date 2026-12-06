@@ -562,22 +562,43 @@
     }
     return kmeans(bins, centers, 4);
   }
+  const SPARE_D2 = 16 * 16 * 0.6, SPARE_POOL = 1.5;
   function autoPalette(bins) {
     const order = bins.cols.map((_, i) => i).sort((a, b) => bins.wts[b] - bins.wts[a]);
     // small but real color regions are kept: a color needs only 0.08% of the picture to stand alone
     const minCount = Math.max(4, bins.opaque * 0.0008);
     const mergeD = 30 * 30 * 0.6;
-    const centers = [], weights = [];
+    const centers = [], weights = [], spare = [];
+    const join = (j, c, w) => {
+      const tw = weights[j] + w;
+      centers[j] = [(centers[j][0] * weights[j] + c[0] * w) / tw, (centers[j][1] * weights[j] + c[1] * w) / tw, (centers[j][2] * weights[j] + c[2] * w) / tw];
+      weights[j] = tw;
+    };
     for (const i of order) {
       const c = bins.cols[i], w = bins.wts[i];
       let j = -1, bd = Infinity;
       for (let q = 0; q < centers.length; q++) { const d = distC(c, centers[q]); if (d < bd) { bd = d; j = q; } }
       const ownColor = w >= bins.opaque * BIG_SHARE && bins.peak[i] >= PEAK_SHARE && bd >= KEEP_D2;
-      if (j >= 0 && ((bd < mergeD && !ownColor) || w < minCount || centers.length >= 32)) {
-        const tw = weights[j] + w;
-        centers[j] = [(centers[j][0] * weights[j] + c[0] * w) / tw, (centers[j][1] * weights[j] + c[1] * w) / tw, (centers[j][2] * weights[j] + c[2] * w) / tw];
-        weights[j] = tw;
-      } else { centers.push(c.slice()); weights.push(w); }
+      if (j >= 0 && w < minCount && bd >= mergeD && centers.length < 32) spare.push(i);
+      else if (j >= 0 && ((bd < mergeD && !ownColor) || w < minCount || centers.length >= 32)) join(j, c, w);
+      else { centers.push(c.slice()); weights.push(w); }
+    }
+    // Blur and JPEG spread a small patch of paint over many faint bins, each too small to count.
+    // Far-off small bins are pooled by colour; a pool big enough and far from every colour found
+    // becomes a colour of its own (a pool that is only an edge blend is dropped again by blendCenters). The rest join their nearest colour.
+    const pools = [];
+    for (const i of spare) {
+      const c = bins.cols[i], w = bins.wts[i];
+      let pj = -1, pd = SPARE_D2;
+      for (let q = 0; q < pools.length; q++) { const d = distC(c, pools[q].c); if (d < pd) { pd = d; pj = q; } }
+      if (pj < 0) pools.push({ c: c.slice(), w, items: [i] });
+      else { const P = pools[pj], tw = P.w + w; P.c = P.c.map((v, k) => (v * P.w + c[k] * w) / tw); P.w = tw; P.items.push(i); }
+    }
+    for (const P of pools) {
+      let far = centers.length < 32 && P.w >= minCount * SPARE_POOL;
+      for (let q = 0; far && q < centers.length; q++) if (distC(P.c, centers[q]) < mergeD) far = false;
+      if (far) { centers.push(P.c); weights.push(P.w); continue; }
+      for (const i of P.items) join(nearest(bins.cols[i], centers), bins.cols[i], bins.wts[i]);
     }
     return mergeClose(bins, kmeans(bins, centers, 6), 24 * 24 * 0.6);
   }
