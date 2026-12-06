@@ -14,11 +14,27 @@ const INK = [0x12, 0x18, 0x2b];
 const WHITE = [0xff, 0xff, 0xff];
 const SPARK = [0xe4, 0x57, 0x2e];
 
-// Distance helpers, in the logo's own 34 x 34 units.
-function toSegment(px, py, ax, ay, bx, by) {
-  const dx = bx - ax, dy = by - ay;
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
-  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+// The mark in its own 64 x 64 units. Same shapes as `MARK_HILL`, `logo` and `favicon` in build.mjs:
+// pixel steps, then the curve M32 16 C44 16 54 28 56 48, closed along the bottom.
+function cubic(p0, p1, p2, p3, n) {
+  const out = [];
+  for (let i = 1; i <= n; i++) {
+    const t = i / n, u = 1 - t;
+    out.push([u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+      u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]]);
+  }
+  return out;
+}
+const HILL = [[8, 48], [8, 40], [16, 40], [16, 32], [24, 32], [24, 24], [32, 24], [32, 16],
+  ...cubic([32, 16], [44, 16], [54, 28], [56, 48], 64)];
+
+function inPolygon(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
 }
 function toRoundRect(px, py, x, y, w, h, r) {
   const qx = Math.abs(px - (x + w / 2)) - (w / 2 - r);
@@ -26,30 +42,31 @@ function toRoundRect(px, py, x, y, w, h, r) {
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
 }
 
-// The colour of the logo at one point, or null where it is see-through.
-// Same shapes, in the same order, as the logo in build.mjs.
-function colourAt(x, y) {
-  let c = null;
-  if (toSegment(x, y, 21.5, 6.5, 24, 2) <= 1) c = INK;
-  if (Math.hypot(x - 24.6, y - 2.6) <= 2.2) c = SPARK;
-  const box = toRoundRect(x, y, 2.5, 7.5, 29, 23, 8);
-  if (box <= 1.3) c = box < -1.3 ? WHITE : INK;
-  if (Math.abs(Math.hypot(x - 12.5, y - 19) - 5.2) <= 1.3) c = INK;
-  if (Math.hypot(x - 23.5, y - 19) <= 2.1) c = INK;
+// The colour of the icon at one point, or null where it is see-through.
+// Small sizes (32 px and under) leave out the handle and the anchor, like the favicon.
+function colourAt(x, y, small) {
+  if (toRoundRect(x, y, 0, 0, 64, 64, 14) > 0) return null;
+  let c = INK;
+  if (inPolygon(x, y, HILL)) c = SPARK;
+  if (small) return c;
+  if (x >= 32 && x <= 46 && Math.abs(y - 16) <= 1) c = WHITE;      // handle
+  if (Math.hypot(x - 46, y - 16) <= 2.6) c = WHITE;                 // handle end
+  const box = Math.max(Math.abs(x - 32), Math.abs(y - 16));         // anchor: white square, ink outline
+  if (box <= 4.5) c = box <= 2.5 ? WHITE : INK;
   return c;
 }
 
 function draw(size) {
   const samples = size >= 128 ? 4 : 6; // sub-samples per pixel side, for smooth edges
-  const margin = size * 0.04;
-  const scale = (size - margin * 2) / 34;
+  const scale = size / 64;
+  const small = size <= 32;
   const pixels = Buffer.alloc(size * size * 4);
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
       let r = 0, g = 0, b = 0, hit = 0;
       for (let sy = 0; sy < samples; sy++) {
         for (let sx = 0; sx < samples; sx++) {
-          const c = colourAt((px + (sx + 0.5) / samples - margin) / scale, (py + (sy + 0.5) / samples - margin) / scale);
+          const c = colourAt((px + (sx + 0.5) / samples) / scale, (py + (sy + 0.5) / samples) / scale, small);
           if (c) { r += c[0]; g += c[1]; b += c[2]; hit++; }
         }
       }

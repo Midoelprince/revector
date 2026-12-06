@@ -27,7 +27,13 @@ try {
 const BRAND = "Revector";
 
 // ---------- shared pieces ----------
-const logo = `<svg viewBox="0 0 34 34" aria-hidden="true" focusable="false"><path d="M21.5 6.5 24 2" stroke="#12182b" stroke-width="2" stroke-linecap="round"/><circle cx="24.6" cy="2.6" r="2.2" fill="#e4572e"/><rect x="2.5" y="7.5" width="29" height="23" rx="8" fill="#fff" stroke="#12182b" stroke-width="2.6"/><circle cx="12.5" cy="19" r="5.2" fill="none" stroke="#12182b" stroke-width="2.6"/><circle cx="23.5" cy="19" r="2.1" fill="#12182b"/></svg>`;
+// The mark: pixel steps that turn into a smooth curve at a Bézier anchor. Same shapes as scripts/make-icon.mjs.
+// The steps sit on a 4-unit grid, so they stay sharp at 16 px. The handle follows the text colour.
+// The header logo crops the empty margin (viewBox 6 4 52 52) so the mark matches the wordmark height.
+const MARK_HILL = `<path d="M8 48V40H16V32H24V24H32V16C44 16 54 28 56 48Z" fill="#e4572e"/>`;
+const logo = `<svg viewBox="6 4 52 52" aria-hidden="true" focusable="false">${MARK_HILL}<path d="M32 16H46" stroke="currentColor" stroke-width="2"/><circle cx="46" cy="16" r="2.6" fill="currentColor"/><rect x="28.5" y="12.5" width="7" height="7" fill="#fff" stroke="currentColor" stroke-width="2"/></svg>`;
+// Browser tabs show 16 to 32 px: the app-icon tile without the handle.
+const favicon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#12182b"/>${MARK_HILL}</svg>`;
 
 const langIcon = `<svg viewBox="0 0 26 23" aria-hidden="true" focusable="false"><path d="M5 1.5h16a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4h-9l-5 3.5v-3.5H5a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4Z" fill="currentColor"/><g fill="none" stroke="#fff" stroke-width="1.2"><circle cx="13" cy="10" r="5.6"/><path d="M7.4 10h11.2M13 4.4c-2.6 3-2.6 8.2 0 11.2M13 4.4c2.6 3 2.6 8.2 0 11.2"/></g></svg>`;
 
@@ -224,7 +230,7 @@ for (const [from, to] of [
   else console.warn(`Font not found (run npm install): ${from}`);
 }
 try {
-  fs.writeFileSync(path.join(dist, "assets/favicon.svg"), logo.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '));
+  fs.writeFileSync(path.join(dist, "assets/favicon.svg"), favicon);
 } catch (e) { console.warn(`Favicon not written: ${e.message}`); }
 
 // Final safety net: dist/ must hold an index.html.
