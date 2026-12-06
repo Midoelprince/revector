@@ -156,7 +156,7 @@ Bug reports and ideas are welcome in [Issues](https://github.com/Midoelprince/re
 
 ## License
 
-[MIT](LICENSE). The interface uses IBM Plex Sans Arabic and JetBrains Mono under the SIL Open Font License.
+[MIT](LICENSE). The interface uses IBM Plex Sans Arabic, Readex Pro and JetBrains Mono under the SIL Open Font License.
 
 <div align="center">
 <br>
