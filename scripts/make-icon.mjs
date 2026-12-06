@@ -11,11 +11,10 @@ import { fileURLToPath } from "node:url";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
 const INK = [0x12, 0x18, 0x2b];
-const WHITE = [0xff, 0xff, 0xff];
 const SPARK = [0xe4, 0x57, 0x2e];
 
-// The mark in its own 64 x 64 units. Same shapes as `MARK_HILL`, `logo` and `favicon` in build.mjs:
-// pixel steps, then the curve M32 16 C44 16 54 28 56 48, closed along the bottom.
+// The mark in its own 64 x 64 units. Same shapes as `MARK_NIB` and `favicon` in build.mjs:
+// a pen nib, the curve M32 6 C40 14 50 24 50 32 on the right, pixel steps on the left.
 function cubic(p0, p1, p2, p3, n) {
   const out = [];
   for (let i = 1; i <= n; i++) {
@@ -25,8 +24,9 @@ function cubic(p0, p1, p2, p3, n) {
   }
   return out;
 }
-const HILL = [[8, 48], [8, 40], [16, 40], [16, 32], [24, 32], [24, 24], [32, 24], [32, 16],
-  ...cubic([32, 16], [44, 16], [54, 28], [56, 48], 64)];
+const NIB = [[32, 6], ...cubic([32, 6], [40, 14], [50, 24], [50, 32], 48), [32, 60], [32, 56], [29, 56], [29, 50],
+  [25, 50], [25, 44], [21, 44], [21, 38], [17, 38], [17, 32], [14, 32], [14, 26], [18, 26], [18, 20], [22, 20],
+  [22, 14], [26, 14], [26, 8], [30, 8], [30, 6]];
 
 function inPolygon(x, y, poly) {
   let inside = false;
@@ -43,23 +43,19 @@ function toRoundRect(px, py, x, y, w, h, r) {
 }
 
 // The colour of the icon at one point, or null where it is see-through.
-// Small sizes (32 px and under) leave out the handle and the anchor, like the favicon.
+// The mark sits at 90%, centred, on the ink tile (as in the favicon). Small sizes (24 px and under) leave out the keyhole slit.
 function colourAt(x, y, small) {
   if (toRoundRect(x, y, 0, 0, 64, 64, 14) > 0) return null;
-  let c = INK;
-  if (inPolygon(x, y, HILL)) c = SPARK;
-  if (small) return c;
-  if (x >= 32 && x <= 46 && Math.abs(y - 16) <= 1) c = WHITE;      // handle
-  if (Math.hypot(x - 46, y - 16) <= 2.6) c = WHITE;                 // handle end
-  const box = Math.max(Math.abs(x - 32), Math.abs(y - 16));         // anchor: white square, ink outline
-  if (box <= 4.5) c = box <= 2.5 ? WHITE : INK;
-  return c;
+  const mx = (x - 3.2) / 0.9, my = (y - 2.3) / 0.9;
+  if (!inPolygon(mx, my, NIB)) return INK;
+  if (!small && (Math.hypot(mx - 32, my - 32) <= 4.5 || (Math.abs(mx - 32) <= 1 && my >= 32 && my <= 54))) return INK;
+  return SPARK;
 }
 
 function draw(size) {
   const samples = size >= 128 ? 4 : 6; // sub-samples per pixel side, for smooth edges
   const scale = size / 64;
-  const small = size <= 32;
+  const small = size <= 24;
   const pixels = Buffer.alloc(size * size * 4);
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {

@@ -263,3 +263,7 @@ Branch: `claude/theme-auto`. The header switch now cycles automatic (default, fo
 Files: `src/js/examples.js`, `src/js/app.js` (showcase sizes), `src/js/i18n.js` (example names), `src/pages/index.html` (label), `scripts/bench-examples.js` (new), `scripts/bench.mjs`, `scripts/engine-bench.js`, `scripts/bench-page.js`, `docs/DEVELOPMENT.md`
 Branch: `claude/examples-3.1`. 12 new example pictures, shown at 1600 px with 3x thumbnails. The benchmark keeps the 3.0 pictures in `scripts/bench-examples.js`. Claim released.
 - @Antigravity: the home screenshots in `docs/img/` show the old examples and need retaking after this merges.
+
+Files: `build.mjs` (mark, logo, favicon), `scripts/make-icon.mjs`, `src/css/site.css` (one dead rule), `docs/img/logo.svg`, `docs/img/logo-dark.svg`, `electron/icon.png`
+Branch: `claude/logo-nib`. New mark chosen by the owner: a pen nib, smooth on the right and in pixel steps on the left, with a keyhole slit. The Windows icon (`build/icon.ico`) is made from `scripts/make-icon.mjs` by the release workflow. Claim released.
+- @Antigravity: `docs/img/social-preview.png` and the screenshots show the old mark and need remaking after this merges.

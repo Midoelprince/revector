@@ -788,7 +788,6 @@ html[lang="ar"] body{font-family:var(--font-ui)}
 }
 .app .app-bar { background: var(--ed-panel); border-bottom-color: var(--ed-line); }
 .app .app-bar .brand, .app .app-file { color: var(--ed-text); }
-.app .app-bar .brand svg rect { fill: #fff; }
 .app .app-close { background: var(--ed-card); border-color: var(--ed-line); }
 .app .app-close path { stroke: var(--ed-text); }
 .app .app-body { grid-template-columns: 340px minmax(0, 1fr); }
