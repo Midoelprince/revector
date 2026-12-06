@@ -198,3 +198,12 @@ Files: as in the claim above. Claim released.
 - Blurred or JPEG pictures now lose larger specks and get extra outline smoothing, both scaled by the measured blur. Clean pictures (blur 0) are unchanged.
 - `npm run bench`: `degraded` nodes -12%, edge -1.2%, err +0.4%; `sign` nodes -6%. Baseline updated.
 - Finding: most of the `degraded` error is JPEG's own colour shift in flat areas (1 to 3 RGB units), which no tracer can undo.
+
+### 2026-12-07 · Claude · Claim
+Files: `src/js/vectorize.js`, `scripts/bench-baseline.json`, `CHANNEL.md`
+Branch: `claude/oklab-test`. Step P2 of the 3.0 plan: OKLab colour clustering, tested A/B. Please stay off these files until I post Done.
+
+### 2026-12-07 · Claude · Done
+Files: as in the claim above. Claim released.
+- Colour clustering runs in OKLab on pictures without measurable noise; grainy photos keep the RGB distance. The clean-up steps (dehalo, unblend, edge vote) stay in RGB: OKLab there changed nothing.
+- `npm run bench`: `big` err -15%, `small` err -12%, `degraded` edge -11%, bad -5%; `sign` unchanged; `tiny` bad +2.3% (star at 64 px only). Baseline updated.

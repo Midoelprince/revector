@@ -2,25 +2,25 @@
   "date": "2026-12-06",
   "suites": {
     "big": {
-      "err": 12.42,
-      "bad": 274.9,
-      "nodes": 1190
+      "err": 10.58,
+      "bad": 275.3,
+      "nodes": 1185
     },
     "small": {
-      "err": 16.5,
-      "bad": 381.7,
-      "nodes": 1512
+      "err": 14.48,
+      "bad": 376.9,
+      "nodes": 1509
     },
     "degraded": {
-      "err": 44.24,
-      "bad": 467,
-      "edge": 0.846,
-      "nodes": 2316
+      "err": 42.7,
+      "bad": 443.7,
+      "edge": 0.752,
+      "nodes": 2341
     },
     "tiny": {
-      "err": 14.39,
-      "bad": 448.8,
-      "edge": 0.044,
+      "err": 13.99,
+      "bad": 459,
+      "edge": 0.045,
       "nodes": 78
     },
     "shapes": {

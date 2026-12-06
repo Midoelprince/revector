@@ -29,10 +29,33 @@
     const dr = a[0] - b[0], dg = a[1] - b[1], db = a[2] - b[2];
     return dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11;
   }
+  // Colour clustering (palette, merging, assigning pixels) can run in OKLab, where equal distances look
+  // equally different. RGB treats dark colours as too alike: it merged a dark brown into a dark green
+  // and two pale creams into one. On grainy photos OKLab split one colour into two, so quant() turns
+  // it on only for pictures without measurable noise. Scaled so black to white matches dist2 x 2.
+  let clusterOk = false;
+  const LIN = new Float64Array(256);
+  for (let i = 0; i < 256; i++) { const c = i / 255; LIN[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+  function lin(v) { v = v < 0 ? 0 : v > 255 ? 255 : v; const i = v | 0; return i >= 255 ? LIN[255] : LIN[i] + (LIN[i + 1] - LIN[i]) * (v - i); }
+  function oklab(c) {
+    const r = lin(c[0]), g = lin(c[1]), b = lin(c[2]);
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+  }
+  const OK_SCALE = 2 * 255 * 255;
+  // measureBlur noise under which a picture counts as clean (artwork, renders, JPEGs: 0; grainy photos: 0.25 and up)
+  const OK_NOISE = 0.1;
+  function distC(a, b) {
+    if (!clusterOk) return dist2(a, b);
+    const A = oklab(a), B = oklab(b), dl = A[0] - B[0], da = A[1] - B[1], db = A[2] - B[2];
+    return (dl * dl + da * da + db * db) * OK_SCALE;
+  }
   function nearest(c, centers) {
     let best = 0, bd = Infinity;
     for (let j = 0; j < centers.length; j++) {
-      const d = dist2(c, centers[j]);
+      const d = distC(c, centers[j]);
       if (d < bd) { bd = d; best = j; }
     }
     return best;
@@ -502,7 +525,7 @@
         const a = acc[j];
         if (!a[3]) continue;
         const nc = [a[0] / a[3], a[1] / a[3], a[2] / a[3]];
-        moved += dist2(nc, centers[j]); centers[j] = nc;
+        moved += distC(nc, centers[j]); centers[j] = nc;
       }
       if (moved < 0.25) break;
     }
@@ -529,7 +552,7 @@
       const solid = solidCenters(bins, centers);
       outer: for (let a = 0; a < centers.length; a++) {
         for (let b = a + 1; b < centers.length; b++) {
-          const d = dist2(centers[a], centers[b]);
+          const d = distC(centers[a], centers[b]);
           if (d < thr && (d < KEEP_D2 || !solid[a] || !solid[b])) {
             centers[a] = [(centers[a][0] + centers[b][0]) / 2, (centers[a][1] + centers[b][1]) / 2, (centers[a][2] + centers[b][2]) / 2];
             centers.splice(b, 1); changed = true; break outer;
@@ -548,7 +571,7 @@
     for (const i of order) {
       const c = bins.cols[i], w = bins.wts[i];
       let j = -1, bd = Infinity;
-      for (let q = 0; q < centers.length; q++) { const d = dist2(c, centers[q]); if (d < bd) { bd = d; j = q; } }
+      for (let q = 0; q < centers.length; q++) { const d = distC(c, centers[q]); if (d < bd) { bd = d; j = q; } }
       const ownColor = w >= bins.opaque * BIG_SHARE && bins.peak[i] >= PEAK_SHARE && bd >= KEEP_D2;
       if (j >= 0 && ((bd < mergeD && !ownColor) || w < minCount || centers.length >= 32)) {
         const tw = weights[j] + w;
@@ -564,13 +587,13 @@
     let first = 0;
     for (let i = 1; i < wts.length; i++) if (wts[i] > wts[first]) first = i;
     const centers = [cols[first].slice()];
-    const dmin = cols.map((c) => dist2(c, centers[0]));
+    const dmin = cols.map((c) => distC(c, centers[0]));
     while (centers.length < k && centers.length < cols.length) {
       let bi = -1, bs = -1;
       for (let i = 0; i < cols.length; i++) { const s = dmin[i] * Math.sqrt(wts[i]); if (s > bs) { bs = s; bi = i; } }
       if (bs <= 0) break;
       centers.push(cols[bi].slice());
-      for (let i = 0; i < cols.length; i++) dmin[i] = Math.min(dmin[i], dist2(cols[i], cols[bi]));
+      for (let i = 0; i < cols.length; i++) dmin[i] = Math.min(dmin[i], distC(cols[i], cols[bi]));
     }
     return kmeans(bins, centers, 12);
   }
@@ -2090,6 +2113,7 @@
       }
       const filtered = snnFilter(srcData, w, h);
       say(0.1, "Finding colors…");
+      clusterOk = opts.oklab != null ? !!opts.oklab : blurInfo.noise < OK_NOISE;
       let centers;
       if (opts.centers && opts.centers.length) centers = opts.centers.map((c) => c.slice());
       else {
@@ -2106,6 +2130,7 @@
         labels[i] = l;
       }
       say(0.2, "Cleaning blended edges…");
+      clusterOk = false;
       dehalo(labels, filtered, w, h, centers, 2);
       say(0.25, "Cleaning edges…"); edgeVote(labels, filtered, w, h, centers, 2);
       const blurNow = opts.__blur != null ? opts.__blur : blurInfo.blur;
