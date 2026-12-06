@@ -56,19 +56,23 @@
     }, 5200);
   }
 
-  // ---- light or dark mode switch ----
+  // ---- theme switch: automatic (default, follows the system), then light, then dark ----
   const themeBtn = $("[data-theme-toggle]");
   if (themeBtn) {
-    const root = document.documentElement, systemDark = window.matchMedia("(prefers-color-scheme: dark)");
-    const isDark = () => (root.getAttribute("data-theme") || (systemDark.matches ? "dark" : "light")) === "dark";
-    const sync = () => themeBtn.setAttribute("aria-pressed", String(isDark()));
+    const root = document.documentElement, MODES = ["auto", "light", "dark"];
+    const LABELS = { auto: "Theme: automatic", light: "Theme: light", dark: "Theme: dark" };
+    let mode = root.getAttribute("data-theme") || "auto";
+    const sync = () => {
+      const label = (window.t || String)(LABELS[mode]);
+      themeBtn.dataset.mode = mode; themeBtn.setAttribute("aria-label", label); themeBtn.title = label;
+    };
     themeBtn.addEventListener("click", () => {
-      const next = isDark() ? "light" : "dark";
-      root.setAttribute("data-theme", next);
-      try { localStorage.setItem("theme", next); } catch (e) {}
+      mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
+      if (mode === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", mode);
+      try { if (mode === "auto") localStorage.removeItem("theme"); else localStorage.setItem("theme", mode); } catch (e) {}
       sync();
     });
-    systemDark.addEventListener("change", sync);
+    window.addEventListener("langchange", sync);
     sync();
   }
 

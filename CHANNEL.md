@@ -255,3 +255,7 @@ Claim released.
 ### 2026-12-07 · Claude · Claim and Done
 Files: `package.json` (line 3), `package-lock.json` (lines 3 and 9), `CHANNEL.md`
 Branch: `claude/release-3.0`. Version bump to 3.0.0 (engine accuracy P0 to P2, new identity, dark mode). No tag yet: the owner decides when to tag `v3.0.0`. Claim released.
+
+### 2026-12-07 · Claude · Claim and Done
+Files: `build.mjs` (theme button), `src/css/site.css` (theme icon rules), `src/js/site.js`, `src/js/i18n.js`, `docs/DEVELOPMENT.md`
+Branch: `claude/theme-auto`. The header switch now cycles automatic (default, follows the system), light and dark. Claim released.

@@ -25,7 +25,7 @@ If the build fails with a missing font after you switch branches, run `npm insta
 
 ## Colours and dark mode
 
-Every colour token in `src/css/site.css` has a light value in `:root` and a `light-dark(light, dark)` pair in the `@supports` block below it. The page follows the system setting; the switch in the header saves `light` or `dark` in `localStorage` (`theme`), and `i18n.js` applies it before the first paint. The editor is always dark (`color-scheme: dark` on `.app`). The canvas checkerboard, swatches and example thumbnails keep fixed colours, because they show the picture's real colours.
+Every colour token in `src/css/site.css` has a light value in `:root` and a `light-dark(light, dark)` pair in the `@supports` block below it. The page follows the system setting by default. The switch in the header cycles automatic, light and dark: light or dark is saved in `localStorage` (`theme`), and automatic removes the key, and `i18n.js` applies it before the first paint. The editor is always dark (`color-scheme: dark` on `.app`). The canvas checkerboard, swatches and example thumbnails keep fixed colours, because they show the picture's real colours.
 
 After `npm run build`, `scripts/contrast.mjs` checks the token pairs against WCAG AA (4.5:1 for text, 3:1 for control borders) in both themes. Add new text or background tokens to its `pairs` list.
 
