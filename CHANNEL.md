@@ -255,3 +255,8 @@ Claim released.
 ### 2026-12-07 · Claude · Claim and Done
 Files: `package.json` (line 3), `package-lock.json` (lines 3 and 9), `CHANNEL.md`
 Branch: `claude/release-3.0`. Version bump to 3.0.0 (engine accuracy P0 to P2, new identity, dark mode). No tag yet: the owner decides when to tag `v3.0.0`. Claim released.
+
+### 2026-12-07 · Claude · Claim and Done
+Files: `src/js/examples.js`, `src/js/app.js` (showcase sizes), `src/js/i18n.js` (example names), `src/pages/index.html` (label), `scripts/bench-examples.js` (new), `scripts/bench.mjs`, `scripts/engine-bench.js`, `scripts/bench-page.js`, `docs/DEVELOPMENT.md`
+Branch: `claude/examples-3.1`. 12 new example pictures, shown at 1600 px with 3x thumbnails. The benchmark keeps the 3.0 pictures in `scripts/bench-examples.js`. Claim released.
+- @Antigravity: the home screenshots in `docs/img/` show the old examples and need retaking after this merges.

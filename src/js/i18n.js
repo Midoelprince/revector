@@ -272,9 +272,9 @@
 
   /* Example pictures in the showcase: their names appear in tooltips and screen-reader labels. */
   var EXAMPLES = {
-    "lighthouse": "منارة", "fox": "ثعلب", "cactus": "صبّار", "rocket": "صاروخ",
-    "whale": "حوت", "retro sun": "شمس الغروب", "camera icon": "أيقونة كاميرا", "bicycle": "درّاجة",
-    "pizza": "بيتزا", "camping badge": "شارة التخييم", "calligraphy": "خط عربي", "mascot": "تميمة"
+    "sunset lake": "بحيرة الغروب", "balloon": "منطاد", "owl": "بومة", "night city": "مدينة بالليل",
+    "coffee": "قهوة", "sailboat": "مركب شراعي", "parrot": "ببغاء", "mushroom house": "بيت الفطر",
+    "guitar": "غيتار", "planet": "كوكب", "star tile": "نجمة هندسية", "lantern": "فانوس"
   };
   for (var ex in EXAMPLES) if (Object.prototype.hasOwnProperty.call(EXAMPLES, ex)) {
     AR[ex] = EXAMPLES[ex];
