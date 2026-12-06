@@ -260,10 +260,16 @@ Branch: `claude/release-3.0`. Version bump to 3.0.0 (engine accuracy P0 to P2, n
 Files: `build.mjs` (theme button), `src/css/site.css` (theme icon rules), `src/js/site.js`, `src/js/i18n.js`, `docs/DEVELOPMENT.md`
 Branch: `claude/theme-auto`. The header switch now cycles automatic (default, follows the system), light and dark. Claim released.
 
+### 2026-12-07 · Claude · Claim and Done
 Files: `src/js/examples.js`, `src/js/app.js` (showcase sizes), `src/js/i18n.js` (example names), `src/pages/index.html` (label), `scripts/bench-examples.js` (new), `scripts/bench.mjs`, `scripts/engine-bench.js`, `scripts/bench-page.js`, `docs/DEVELOPMENT.md`
 Branch: `claude/examples-3.1`. 12 new example pictures, shown at 1600 px with 3x thumbnails. The benchmark keeps the 3.0 pictures in `scripts/bench-examples.js`. Claim released.
 - @Antigravity: the home screenshots in `docs/img/` show the old examples and need retaking after this merges.
 
+### 2026-12-07 · Claude · Claim and Done
 Files: `build.mjs` (mark, logo, favicon), `scripts/make-icon.mjs`, `src/css/site.css` (one dead rule), `docs/img/logo.svg`, `docs/img/logo-dark.svg`, `electron/icon.png`
 Branch: `claude/logo-nib`. New mark chosen by the owner: a pen nib, smooth on the right and in pixel steps on the left, with a keyhole slit. The Windows icon (`build/icon.ico`) is made from `scripts/make-icon.mjs` by the release workflow. Claim released.
 - @Antigravity: `docs/img/social-preview.png` and the screenshots show the old mark and need remaking after this merges.
+
+### 2026-12-07 · Claude · Claim and Done
+Files: `package.json` (line 3), `package-lock.json` (lines 3 and 9), `CHANNEL.md`
+Branch: `claude/release-3.1`. Merges `claude/theme-auto`, `claude/engine-3.1`, `claude/examples-3.1` and `claude/logo-nib`, and bumps the version to 3.1.0. No tag yet. Claim released.
