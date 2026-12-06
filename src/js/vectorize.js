@@ -562,24 +562,75 @@
     }
     return kmeans(bins, centers, 4);
   }
+  const SPARE_D2 = 16 * 16 * 0.6, SPARE_POOL = 1.5;
   function autoPalette(bins) {
     const order = bins.cols.map((_, i) => i).sort((a, b) => bins.wts[b] - bins.wts[a]);
     // small but real color regions are kept: a color needs only 0.08% of the picture to stand alone
     const minCount = Math.max(4, bins.opaque * 0.0008);
     const mergeD = 30 * 30 * 0.6;
-    const centers = [], weights = [];
+    const centers = [], weights = [], spare = [];
+    const join = (j, c, w) => {
+      const tw = weights[j] + w;
+      centers[j] = [(centers[j][0] * weights[j] + c[0] * w) / tw, (centers[j][1] * weights[j] + c[1] * w) / tw, (centers[j][2] * weights[j] + c[2] * w) / tw];
+      weights[j] = tw;
+    };
     for (const i of order) {
       const c = bins.cols[i], w = bins.wts[i];
       let j = -1, bd = Infinity;
       for (let q = 0; q < centers.length; q++) { const d = distC(c, centers[q]); if (d < bd) { bd = d; j = q; } }
       const ownColor = w >= bins.opaque * BIG_SHARE && bins.peak[i] >= PEAK_SHARE && bd >= KEEP_D2;
-      if (j >= 0 && ((bd < mergeD && !ownColor) || w < minCount || centers.length >= 32)) {
-        const tw = weights[j] + w;
-        centers[j] = [(centers[j][0] * weights[j] + c[0] * w) / tw, (centers[j][1] * weights[j] + c[1] * w) / tw, (centers[j][2] * weights[j] + c[2] * w) / tw];
-        weights[j] = tw;
-      } else { centers.push(c.slice()); weights.push(w); }
+      if (j >= 0 && w < minCount && bd >= mergeD && centers.length < 32) spare.push(i);
+      else if (j >= 0 && ((bd < mergeD && !ownColor) || w < minCount || centers.length >= 32)) join(j, c, w);
+      else { centers.push(c.slice()); weights.push(w); }
+    }
+    // Blur and JPEG spread a small patch of paint over many faint bins, each too small to count.
+    // Far-off small bins are pooled by colour; a pool big enough and far from every colour found
+    // becomes a colour of its own (a pool that is only an edge blend is dropped again by blendCenters). The rest join their nearest colour.
+    const pools = [];
+    for (const i of spare) {
+      const c = bins.cols[i], w = bins.wts[i];
+      let pj = -1, pd = SPARE_D2;
+      for (let q = 0; q < pools.length; q++) { const d = distC(c, pools[q].c); if (d < pd) { pd = d; pj = q; } }
+      if (pj < 0) pools.push({ c: c.slice(), w, items: [i] });
+      else { const P = pools[pj], tw = P.w + w; P.c = P.c.map((v, k) => (v * P.w + c[k] * w) / tw); P.w = tw; P.items.push(i); }
+    }
+    for (const P of pools) {
+      let far = centers.length < 32 && P.w >= minCount * SPARE_POOL;
+      for (let q = 0; far && q < centers.length; q++) if (distC(P.c, centers[q]) < mergeD) far = false;
+      if (far) { centers.push(P.c); weights.push(P.w); continue; }
+      for (const i of P.items) join(nearest(bins.cols[i], centers), bins.cols[i], bins.wts[i]);
     }
     return mergeClose(bins, kmeans(bins, centers, 6), 24 * 24 * 0.6);
+  }
+  // A blurred or JPEG picture has a band of in-between colour along every edge. When that band is wide
+  // enough it becomes a palette colour of its own and is traced as thin slivers. A colour is such a
+  // blend when it lies between two other palette colours and almost none of its pixels has its own
+  // colour all around it (radius 2): it is dropped, and its pixels go to the nearest remaining colour.
+  const BLEND_INTERIOR = 0.12, BLEND_OFF = 14 * 14 * 0.6, BLEND_EARLY_BLUR = 0.5;
+  function blendCenters(labels, w, h, centers, solid) {
+    const K = centers.length, cnt = new Float64Array(K), inner = new Float64Array(K);
+    for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
+      const i = y * w + x, l = labels[i];
+      if (l >= K) continue;
+      cnt[l]++;
+      if (labels[i - 2] === l && labels[i + 2] === l && labels[i - 2 * w] === l && labels[i + 2 * w] === l &&
+        labels[i - 1 - w] === l && labels[i + 1 - w] === l && labels[i - 1 + w] === l && labels[i + 1 + w] === l) inner[l]++;
+    }
+    const drop = new Set();
+    for (let c = 0; c < K; c++) {
+      if (solid[c] || !cnt[c] || inner[c] > BLEND_INTERIOR * cnt[c]) continue;
+      const P = centers[c];
+      search: for (let a = 0; a < K; a++) for (let b = a + 1; b < K; b++) {
+        if (a === c || b === c || drop.has(a) || drop.has(b)) continue;
+        const A = centers[a], B = centers[b], ab = [B[0] - A[0], B[1] - A[1], B[2] - A[2]];
+        const L = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2];
+        if (!L) continue;
+        const t = ((P[0] - A[0]) * ab[0] + (P[1] - A[1]) * ab[1] + (P[2] - A[2]) * ab[2]) / L;
+        if (t < 0.12 || t > 0.88) continue;
+        if (distC(P, [A[0] + ab[0] * t, A[1] + ab[1] * t, A[2] + ab[2] * t]) < BLEND_OFF) { drop.add(c); break search; }
+      }
+    }
+    return drop;
   }
   function fixedPalette(bins, k) {
     const { cols, wts } = bins;
@@ -2114,20 +2165,29 @@
       const filtered = snnFilter(srcData, w, h);
       say(0.1, "Finding colors…");
       clusterOk = opts.oklab != null ? !!opts.oklab : blurInfo.noise < OK_NOISE;
-      let centers;
+      let centers, bins = null;
       if (opts.centers && opts.centers.length) centers = opts.centers.map((c) => c.slice());
       else {
-        const bins = buildBins(filtered, n);
+        bins = buildBins(filtered, n);
         centers = opts.colors > 0 ? fixedPalette(bins, opts.colors) : autoPalette(bins);
       }
-      const lut = new Int16Array(32768).fill(-1);
       const labels = new Uint8Array(n);
-      for (let i = 0, p = 0; i < n; i++, p += 4) {
-        if (srcData[p + 3] < 128) { labels[i] = TRANSPARENT; continue; }
-        const k = ((filtered[p] >> 3) << 10) | ((filtered[p + 1] >> 3) << 5) | (filtered[p + 2] >> 3);
-        let l = lut[k];
-        if (l < 0) { l = nearest([(filtered[p] & 248) + 4, (filtered[p + 1] & 248) + 4, (filtered[p + 2] & 248) + 4], centers); lut[k] = l; }
-        labels[i] = l;
+      const assign = () => {
+        const lut = new Int16Array(32768).fill(-1);
+        for (let i = 0, p = 0; i < n; i++, p += 4) {
+          if (srcData[p + 3] < 128) { labels[i] = TRANSPARENT; continue; }
+          const k = ((filtered[p] >> 3) << 10) | ((filtered[p + 1] >> 3) << 5) | (filtered[p + 2] >> 3);
+          let l = lut[k];
+          if (l < 0) { l = nearest([(filtered[p] & 248) + 4, (filtered[p + 1] & 248) + 4, (filtered[p + 2] & 248) + 4], centers); lut[k] = l; }
+          labels[i] = l;
+        }
+      };
+      assign();
+      const autoPal = bins && !(opts.colors > 0) && opts.__noBlendDrop !== true;
+      // on a soft picture the blend bands are wide: drop their colours before the edge clean-up too
+      if (autoPal && centers.length > 2 && (opts.__blur != null ? opts.__blur : blurInfo.blur) >= BLEND_EARLY_BLUR) {
+        const drop = blendCenters(labels, w, h, centers, solidCenters(bins, centers));
+        if (drop.size) { centers = centers.filter((_, j) => !drop.has(j)); assign(); }
       }
       say(0.2, "Cleaning blended edges…");
       clusterOk = false;
@@ -2135,6 +2195,21 @@
       say(0.25, "Cleaning edges…"); edgeVote(labels, filtered, w, h, centers, 2);
       const blurNow = opts.__blur != null ? opts.__blur : blurInfo.blur;
       if (opts.unblend !== false && unblend(labels, filtered, w, h, centers, blurNow)) edgeVote(labels, filtered, w, h, centers, 1);
+      // blend colours the edge clean-up above could not resolve: drop them (auto palette only)
+      if (autoPal && centers.length > 2) {
+        const drop = blendCenters(labels, w, h, centers, solidCenters(bins, centers));
+        if (drop.size) {
+          const keep = centers.map((_, j) => j).filter((j) => !drop.has(j)), remap = new Int16Array(centers.length).fill(-1);
+          keep.forEach((j, q) => { remap[j] = q; });
+          centers = keep.map((j) => centers[j]);
+          for (let i = 0, p = 0; i < n; i++, p += 4) {
+            const l = labels[i];
+            if (l === TRANSPARENT) continue;
+            labels[i] = remap[l] >= 0 ? remap[l] : nearest([filtered[p], filtered[p + 1], filtered[p + 2]], centers);
+          }
+          edgeVote(labels, filtered, w, h, centers, 1);
+        }
+      }
       const counts = new Array(centers.length).fill(0);
       for (let i = 0; i < n; i++) if (labels[i] !== TRANSPARENT) counts[labels[i]]++;
       const q = { centers, labels, counts, key };
