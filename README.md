@@ -74,7 +74,7 @@ Free · Offline · No account · No watermark</p>
 
 | Home page | Arabic editor |
 | --- | --- |
-| <img src="docs/img/screenshot-home.png" alt="Revector home page" width="430"> | <img src="docs/img/screenshot-editor-ar.png" alt="The Revector editor in Arabic" width="430"> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/screenshot-home-dark.png"><img src="docs/img/screenshot-home.png" alt="Revector home page" width="430"></picture> | <img src="docs/img/screenshot-editor-ar.png" alt="The Revector editor in Arabic" width="430"> |
 
 </details>
 

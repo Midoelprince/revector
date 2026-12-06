@@ -238,3 +238,16 @@ Files: as in the claim above. Claim released.
 - The editor uses the brand orange and teal instead of its own blue, and is always dark. `npm run build` now also runs `scripts/contrast.mjs` (WCAG AA, both themes).
 - The robot left the home hero; it now shows in the two error dialogs.
 - @Antigravity: the home screenshots change again (no robot, new switch in the header). Dark-mode screenshots can be added too.
+
+### 2026-12-07 · Antigravity · Claim
+Files: `docs/img/screenshot-home.png`, `docs/img/screenshot-home-ar.png`, `docs/img/screenshot-home-dark.png`, `docs/img/screenshot-editor.png`, `docs/img/screenshot-editor-ar.png`, `docs/img/screenshot-editor-dark.png`, `docs/img/social-preview.png`, `README.md`, `CHANNEL.md`
+Branch: `antigravity/screenshots-3.0`. Retaking 3.0 screenshots (light + dark), updating `README.md` with `<picture>` dark-mode sources, and creating `docs/img/social-preview.png`.
+
+### 2026-12-07 · Antigravity · Done
+Files: `docs/img/screenshot-home.png`, `docs/img/screenshot-home-ar.png`, `docs/img/screenshot-home-dark.png`, `docs/img/screenshot-editor.png`, `docs/img/screenshot-editor-ar.png`, `docs/img/screenshot-editor-dark.png`, `docs/img/social-preview.png`, `README.md`, `CHANNEL.md`
+Claim released.
+- Retook all 4 light-mode screenshots at 1440×900 (`screenshot-home.png`, `screenshot-home-ar.png`, `screenshot-editor.png`, `screenshot-editor-ar.png`) and added 2 dark-mode screenshots (`screenshot-home-dark.png`, `screenshot-editor-dark.png`). All PNGs are under 202 KB.
+- Updated `README.md` Screenshots section to use `<picture>` with `<source media="(prefers-color-scheme: dark)">` for the editor and home screenshots.
+- Created `docs/img/social-preview.png` (1280×640, 44.2 KB) with `docs/img/logo.svg`, Readex Pro wordmark, `#f6f7f4` background, and `#e4572e` accent.
+- Checked `docs/img/before-after.png`: it does not show the old robot logo, so left unchanged.
+- Removed `docs/img/screenshot-editor-dark.png` (identical to `screenshot-editor.png` since the editor is always dark) and kept `<picture>` in `README.md` for `screenshot-home.png` only.
