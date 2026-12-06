@@ -273,3 +273,7 @@ Branch: `claude/logo-nib`. New mark chosen by the owner: a pen nib, smooth on th
 ### 2026-12-07 · Claude · Claim and Done
 Files: `package.json` (line 3), `package-lock.json` (lines 3 and 9), `CHANNEL.md`
 Branch: `claude/release-3.1`. Merges `claude/theme-auto`, `claude/engine-3.1`, `claude/examples-3.1` and `claude/logo-nib`, and bumps the version to 3.1.0. No tag yet. Claim released.
+
+### 2026-12-07 · Claude · Claim and Done
+Files: `src/js/vectorize.js` (curve refinement), `scripts/bench-baseline.json`
+Branch: `claude/release-3.1`. Each fitted curve is moved onto the anti-aliased edge (big err -23.9%, small err -15.9%). Tried and dropped: Real-ESRGAN clean-up before tracing (worse on the degraded suite, even with colours restored). MobileSAM runs (3.7 s per picture, 0.3 s per click) but selects objects rather than improving tracing; not added. Claim released.
