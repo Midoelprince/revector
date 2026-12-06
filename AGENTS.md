@@ -23,6 +23,7 @@ Each release goes through a version-bump PR (`package.json` line 3, `package-loc
 - `npm run build`. It must end with `Build check passed: 21 files in dist/.`
 - If you change the engine (`src/js/vectorize.js`): copy `scripts/engine-bench.js`, `scripts/shapes-test.js` and `scripts/sign-test.js` into `dist/assets/`, serve with `node scripts/serve.mjs` (port 4173), then run `__bench`, `__shapeTest` and `__signSuite(Revector)` in the console. Compare against main with `git show main:src/js/vectorize.js > dist/assets/_vec_main.js`.
 - Clean artwork must stay byte-identical to `main` unless the change is meant for it.
+- If you change the engine, also run `npm run bench` after `npm run build`. It must print `PASS`. Paste its table into the PR. Update `scripts/bench-baseline.json` (`npm run bench -- --update`) only when the change is meant to move the numbers. Details are in `docs/DEVELOPMENT.md`.
 
 ## Do not
 - Commit the Thmanyah or KO Okies fonts. Their licences forbid it. Only IBM Plex Sans Arabic (OFL) is allowed.

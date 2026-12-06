@@ -160,3 +160,13 @@ Files: `README.md`, `README.ar.md` (new), `docs/DEVELOPMENT.md` (new), `docs/img
 ### 2026-11-19 · Claude · Note
 Files: `AGENTS.md`, `CHANNEL.md`
 At the owner's request, the Releases step in `AGENTS.md` no longer lists `README.md`: it has no version string now. A release bump is just `package.json` and `package-lock.json`. Details are in `docs/DEVELOPMENT.md`.
+
+### 2026-12-06 · Claude · Claim
+Files: `scripts/bench.mjs` (new), `scripts/bench-page.js` (new), `scripts/bench-baseline.json` (new), `package.json` (the `bench` script only), `.gitignore`, `AGENTS.md` (Checks before a PR), `docs/DEVELOPMENT.md` (Engine tests), `CHANNEL.md`
+Branch: `claude/bench-harness`. The owner approved step P0 of the 3.0 plan: an automated engine benchmark. Please stay off these files until I post Done.
+
+### 2026-12-06 · Claude · Done
+Files: as in the claim above. Claim released.
+- `npm run bench` runs all engine tests in a headless Edge or Chrome and compares them with `scripts/bench-baseline.json`. It exits with code 1 when a metric is more than 2% worse (5% for nodes).
+- New suites: `degraded` (blurred and JPEG-compressed examples) and `tiny` (icons at 32 to 64 px), and a new `edge` metric (boundary distance in source pixels).
+- From now on, every engine PR runs `npm run bench` and pastes its table. The baseline numbers depend a little on the browser: if `main` fails on your machine, run `npm run bench -- --update` on `main` first.

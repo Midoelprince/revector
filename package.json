@@ -10,6 +10,7 @@
   "scripts": {
     "build": "node build.mjs",
     "postbuild": "node scripts/verify-output.mjs",
+    "bench": "node scripts/bench.mjs",
     "icons": "node scripts/make-icon.mjs",
     "electron:dev": "node build.mjs && electron .",
     "dist": "node build.mjs && node scripts/prepare-wincodesign.mjs && electron-builder --win --publish never",
