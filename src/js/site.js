@@ -56,6 +56,22 @@
     }, 5200);
   }
 
+  // ---- light or dark mode switch ----
+  const themeBtn = $("[data-theme-toggle]");
+  if (themeBtn) {
+    const root = document.documentElement, systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+    const isDark = () => (root.getAttribute("data-theme") || (systemDark.matches ? "dark" : "light")) === "dark";
+    const sync = () => themeBtn.setAttribute("aria-pressed", String(isDark()));
+    themeBtn.addEventListener("click", () => {
+      const next = isDark() ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      try { localStorage.setItem("theme", next); } catch (e) {}
+      sync();
+    });
+    systemDark.addEventListener("change", sync);
+    sync();
+  }
+
   // ---- headline lines shrink to fit narrow screens ----
   const fits = $$("[data-fit]");
   function fitLines() {

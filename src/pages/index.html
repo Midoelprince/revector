@@ -19,7 +19,6 @@
           <p class="dropzone-formats">Opens PNG · JPG · GIF · BMP · WebP. Saves SVG · PDF · EPS · DXF · PNG</p>
         </div>
         <label class="visually-hidden"><span>Choose a picture file</span><input tabindex="-1" id="file-input" type="file" accept="image/*"></label>
-        <img class="hero-robot" src="/assets/img/robot.svg" alt="" width="136" height="198" aria-hidden="true">
       </div>
       <div class="hero-notes">
         <p>Free and open source. Your pictures never leave this computer.</p>
@@ -293,6 +292,6 @@
     <button type="button" class="btn btn-outline pop-unmerge" data-pop-unmerge hidden>Unmerge colors</button>
   </div>
   <div class="app-dialog" data-dialog="network" hidden><div class="box"><h3>Tracing on this page</h3><p>The tracing helper couldn't be loaded, so tracing continues on this page instead. It may be a little slower.</p><button type="button" class="btn btn-dark" data-dialog-close>OK</button></div></div>
-  <div class="app-dialog" data-dialog="fatal" hidden><div class="box"><h3>This picture didn't trace</h3><p>Something went wrong while tracing this picture. Try a different picture or reload the page.</p><button type="button" class="btn btn-dark" data-dialog-close>OK</button></div></div>
-  <div class="app-dialog" data-dialog="error" hidden><div class="box"><h3>Error</h3><p data-error-text>Sorry, that picture couldn't be traced.</p><button type="button" class="btn btn-dark" data-dialog-close>OK</button></div></div>
+  <div class="app-dialog" data-dialog="fatal" hidden><div class="box"><img class="dialog-robot" src="/assets/img/robot.svg" alt="" width="136" height="198"><h3>This picture didn't trace</h3><p>Something went wrong while tracing this picture. Try a different picture or reload the page.</p><button type="button" class="btn btn-dark" data-dialog-close>OK</button></div></div>
+  <div class="app-dialog" data-dialog="error" hidden><div class="box"><img class="dialog-robot" src="/assets/img/robot.svg" alt="" width="136" height="198"><h3>Error</h3><p data-error-text>Sorry, that picture couldn't be traced.</p><button type="button" class="btn btn-dark" data-dialog-close>OK</button></div></div>
 </div>

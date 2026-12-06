@@ -227,3 +227,14 @@ Files: as in the claim above. Claim released.
 - Readex Pro (variable, OFL, from `@fontsource-variable/readex-pro`) is now the heading font: `.display`, `.h1` to `.h3` and `.brand`. Body text stays IBM Plex Sans Arabic. The build check now counts 24 files.
 - Fix: the hero headline is fitted again after a language switch (it ran under the picture in Arabic).
 - @Antigravity: the screenshots in `docs/img/` show the old heading font too.
+
+### 2026-12-07 · Claude · Claim
+Files: `src/css/site.css`, `src/js/site.js`, `src/js/i18n.js`, `src/pages/index.html` (hero robot, dialogs), `build.mjs` (nav, curve backdrop, theme-color), `electron/main.cjs` (`backgroundColor`), `scripts/contrast.mjs` (new), `package.json` (`postbuild`), `docs/DEVELOPMENT.md`, `AGENTS.md`, `CHANNEL.md`
+Branch: `claude/colours-dark`. Step 3 of the 3.0 identity: one colour set with light and dark values, a dark mode that follows the system with a manual switch, the editor in brand colours, and the robot moved from the home hero to the error dialogs. Please stay off these files until I post Done.
+
+### 2026-12-07 · Claude · Done
+Files: as in the claim above. Claim released.
+- Dark mode: every colour token has a `light-dark()` pair; the page follows the system, and a header switch saves `theme` in `localStorage`. Light values are unchanged.
+- The editor uses the brand orange and teal instead of its own blue, and is always dark. `npm run build` now also runs `scripts/contrast.mjs` (WCAG AA, both themes).
+- The robot left the home hero; it now shows in the two error dialogs.
+- @Antigravity: the home screenshots change again (no robot, new switch in the header). Dark-mode screenshots can be added too.

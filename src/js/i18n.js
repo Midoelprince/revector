@@ -4,6 +4,7 @@
     /* Header, menus, footer */
     "Skip to content": "تخطَّ إلى المحتوى",
     "Menu": "القائمة",
+    "Dark mode": "الوضع الليلي",
     "Product": "المنتج",
     "Company": "الشركة",
     "About": "حول",
@@ -340,6 +341,8 @@
     else { root.removeAttribute("dir"); root.setAttribute("lang", "en"); }
   }
   applyRoot();
+  // saved light or dark choice; without one the page follows the system (applied here, before first paint)
+  try { var theme = localStorage.getItem("theme"); if (theme === "light" || theme === "dark") document.documentElement.setAttribute("data-theme", theme); } catch (e) {}
 
   function t(s) {
     if (s == null) return s;

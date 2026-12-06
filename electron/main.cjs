@@ -4,7 +4,7 @@
 //   so every /assets/... address, the Web Worker and the language switch work
 //   with no internet connection.
 // - Checks for updates on launch and on request (electron-updater).
-const { app, BrowserWindow, Menu, ipcMain, protocol, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, ipcMain, nativeTheme, protocol, session, shell } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const pkg = require("../package.json");
@@ -238,7 +238,7 @@ function createWindow() {
     minWidth: 1280,
     minHeight: 800,
     title: "Revector",
-    backgroundColor: "#f6f7f4",
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#0d1222" : "#f6f7f4", // page colour before the first paint
     icon: isFile(ICON) ? ICON : undefined,
     autoHideMenuBar: true,
     show: false,
