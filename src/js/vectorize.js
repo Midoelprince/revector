@@ -950,7 +950,13 @@
   function fitCubic(X, Y, first, last, t1, t2, err, out, depth, lineErr) {
     const n = last - first + 1;
     if (n < 2) return;
-    if (lineFits(X, Y, first, last, lineErr || err)) { out.push({ l: [X[last], Y[last]] }); return; }
+    if (lineFits(X, Y, first, last, lineErr || err)) {
+      // Lines get a looser tolerance than curves on the 4x rebuild (lineErr > err). A piece of a run
+      // that had to be split lies on a curve, so there it stays a curve that follows the tangents at
+      // its ends: as a line it left a kink at each end, and gentle curves became polylines.
+      if (depth > 0 && n > 2 && lineErr > err) { const b = generate(X, Y, first, last, chordParams(X, Y, first, last), t1, t2); if (maxError(X, Y, first, last, b, chordParams(X, Y, first, last))[0] < err) { out.push({ c: b.slice(2) }); return; } }
+      out.push({ l: [X[last], Y[last]] }); return;
+    }
     if (n === 2) {
       const d = Math.hypot(X[last] - X[first], Y[last] - Y[first]) / 3;
       out.push({ c: [X[first] + t1[0] * d, Y[first] + t1[1] * d, X[last] + t2[0] * d, Y[last] + t2[1] * d, X[last], Y[last]] });

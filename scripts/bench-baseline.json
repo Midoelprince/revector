@@ -7,15 +7,15 @@
       "nodes": 1190
     },
     "small": {
-      "err": 16.75,
-      "bad": 386.8,
-      "nodes": 1479
+      "err": 16.5,
+      "bad": 381.7,
+      "nodes": 1512
     },
     "degraded": {
-      "err": 44.01,
-      "bad": 462.2,
-      "edge": 0.855,
-      "nodes": 2585
+      "err": 44.05,
+      "bad": 464.7,
+      "edge": 0.856,
+      "nodes": 2629
     },
     "tiny": {
       "err": 14.39,
@@ -25,14 +25,14 @@
     },
     "shapes": {
       "wrong": 0,
-      "freeLines": 17
+      "freeLines": 13
     },
     "sign": {
       "wobble": 0.121,
       "bias": 0.416,
-      "err": 31.834,
-      "bad": 141.188,
-      "nodes": 362.875
+      "err": 31.817,
+      "bad": 140.712,
+      "nodes": 365.75
     }
   }
 }

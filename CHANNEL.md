@@ -179,3 +179,12 @@ Branch: `claude/subpixel-small`. Step P1 of the 3.0 plan: sub-pixel edges for pi
 Files: as in the claim above. Claim released.
 - The 4x rebuild of small pictures now reads the anti-aliasing next to each border (`makeCoverage`), so borders keep their sub-pixel position. Before, it used the colour labels only.
 - `npm run bench`: `small` err -13.5%, nodes -23%; `tiny` err -54%; `sign` bad -14%; `big` unchanged. `degraded.edge` is +2.6% (0.833 to 0.855 px, mostly retro-sun), so the baseline was updated in this PR.
+
+### 2026-12-06 · Claude · Claim
+Files: `src/js/vectorize.js` (`fitCubic`), `scripts/bench-baseline.json`, `CHANNEL.md`
+Branch: `claude/small-curves`. Step P1 of the 3.0 plan: fewer straight lines in free-form curves on small pictures. Please stay off these files until I post Done.
+
+### 2026-12-06 · Claude · Done
+Files: as in the claim above. Claim released.
+- On the 4x path lines get a looser tolerance than curves. Pieces of a curve that the fitter had to split now stay curves that follow their end tangents, instead of short lines with a kink at each end.
+- `npm run bench`: straight lines in free-form shapes 17 to 13 (34 before P1); `small` err -1.5%; `big` unchanged. Baseline updated.
