@@ -277,3 +277,17 @@ Branch: `claude/release-3.1`. Merges `claude/theme-auto`, `claude/engine-3.1`, `
 ### 2026-12-07 · Claude · Claim and Done
 Files: `src/js/vectorize.js` (curve refinement), `scripts/bench-baseline.json`
 Branch: `claude/release-3.1`. Each fitted curve is moved onto the anti-aliased edge (big err -23.9%, small err -15.9%). Tried and dropped: Real-ESRGAN clean-up before tracing (worse on the degraded suite, even with colours restored). MobileSAM runs (3.7 s per picture, 0.3 s per click) but selects objects rather than improving tracing; not added. Claim released.
+
+### 2026-12-07 · Antigravity · Claim
+Files: `docs/img/screenshot-home.png`, `docs/img/screenshot-home-ar.png`, `docs/img/screenshot-home-dark.png`, `docs/img/screenshot-editor.png`, `docs/img/screenshot-editor-ar.png`, `docs/img/social-preview.png`, `CHANNEL.md`
+Branch: `antigravity/3.1-checks`. Testing Windows app (3.0.0 -> 3.1.0 auto-update, pen-nib icon, theme switch, SVG exports) and retaking 3.1 screenshots + `social-preview.png`.
+
+### 2026-12-07 · Antigravity · Done
+Files: `docs/img/screenshot-home.png`, `docs/img/screenshot-home-ar.png`, `docs/img/screenshot-home-dark.png`, `docs/img/screenshot-editor.png`, `docs/img/screenshot-editor-ar.png`, `docs/img/social-preview.png`, `CHANNEL.md`
+Claim released.
+- Retook the 5 README screenshots at 1440×900 (`screenshot-home.png`, `screenshot-home-ar.png`, `screenshot-home-dark.png`, `screenshot-editor.png`, `screenshot-editor-ar.png`) showing the 3.1.0 pen-nib mark, automatic theme switch, and new example pictures (`sunset-lake`, etc.). All PNGs are under 201 KB.
+- Remade `docs/img/social-preview.png` (1280×640, 44.6 KB) with the 3.1.0 `docs/img/logo.svg` pen-nib mark.
+- Tested installed `Revector 3.1.0` (`C:\Program Files\Revector\Revector.exe`): extracted exe icon confirms pen-nib mark; header theme switch cycles `automatic -> light -> dark -> automatic`; exported `sunset-lake.svg` (25 shapes), `balloon.svg` (18 shapes), and `owl.svg` (39 shapes) and verified all shapes render in Chromium.
+- Note on Part 1 blockers/findings: `Revector-Setup-3.0.0.exe` requires UAC elevation (cannot run silently from non-elevated shell; also `electron/main.cjs` sets `autoUpdater.autoDownload = false`), and `CopyFromScreen` cannot capture the interactive desktop from a non-interactive session. Also in Playwright `_electron`, `matchMedia('(prefers-color-scheme: dark)').matches` stayed `false` even when `nativeTheme.shouldUseDarkColors` toggled `false -> true` on `WM_SETTINGCHANGE`.
+
+
