@@ -4,7 +4,7 @@
     /* Header, menus, footer */
     "Skip to content": "تخطَّ إلى المحتوى",
     "Menu": "القائمة",
-    "Dark mode": "الوضع الليلي",
+    "Theme: automatic": "المظهر: تلقائي حسب الجهاز", "Theme: light": "المظهر: نهاري", "Theme: dark": "المظهر: ليلي",
     "Product": "المنتج",
     "Company": "الشركة",
     "About": "حول",
@@ -272,9 +272,9 @@
 
   /* Example pictures in the showcase: their names appear in tooltips and screen-reader labels. */
   var EXAMPLES = {
-    "lighthouse": "منارة", "fox": "ثعلب", "cactus": "صبّار", "rocket": "صاروخ",
-    "whale": "حوت", "retro sun": "شمس الغروب", "camera icon": "أيقونة كاميرا", "bicycle": "درّاجة",
-    "pizza": "بيتزا", "camping badge": "شارة التخييم", "calligraphy": "خط عربي", "mascot": "تميمة"
+    "sunset lake": "بحيرة الغروب", "balloon": "منطاد", "owl": "بومة", "night city": "مدينة بالليل",
+    "coffee": "قهوة", "sailboat": "مركب شراعي", "parrot": "ببغاء", "mushroom house": "بيت الفطر",
+    "guitar": "غيتار", "planet": "كوكب", "star tile": "نجمة هندسية", "lantern": "فانوس"
   };
   for (var ex in EXAMPLES) if (Object.prototype.hasOwnProperty.call(EXAMPLES, ex)) {
     AR[ex] = EXAMPLES[ex];
@@ -341,7 +341,7 @@
     else { root.removeAttribute("dir"); root.setAttribute("lang", "en"); }
   }
   applyRoot();
-  // saved light or dark choice; without one the page follows the system (applied here, before first paint)
+  // saved light or dark choice; without one (the default, automatic) the page follows the system (applied here, before first paint)
   try { var theme = localStorage.getItem("theme"); if (theme === "light" || theme === "dark") document.documentElement.setAttribute("data-theme", theme); } catch (e) {}
 
   function t(s) {

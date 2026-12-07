@@ -282,9 +282,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .nav-account { display: flex; align-items: center; gap: 36px; }
 .theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; background: none; padding: 0; color: var(--text-muted); cursor: pointer; }
 .theme-toggle svg { width: 22px; height: 22px; }
-.theme-toggle .sun, :root[data-theme="dark"] .theme-toggle .moon { display: none; }
-:root[data-theme="dark"] .theme-toggle .sun { display: inline; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .theme-toggle .moon { display: none; } :root:not([data-theme="light"]) .theme-toggle .sun { display: inline; } }
+/* the icon shows the chosen mode: automatic (follows the system), light or dark */
+.theme-toggle svg > * { display: none; }
+.theme-toggle[data-mode="auto"] .auto, .theme-toggle[data-mode="light"] .sun, .theme-toggle[data-mode="dark"] .moon { display: inline; }
 .lang { position: relative; }
 .lang-toggle { display: inline-flex; align-items: center; height: 44px; border: 0; background: none; padding: 0; color: var(--text-muted); }
 .lang-toggle svg { width: 26px; height: 23px; }
@@ -788,7 +788,6 @@ html[lang="ar"] body{font-family:var(--font-ui)}
 }
 .app .app-bar { background: var(--ed-panel); border-bottom-color: var(--ed-line); }
 .app .app-bar .brand, .app .app-file { color: var(--ed-text); }
-.app .app-bar .brand svg rect { fill: #fff; }
 .app .app-close { background: var(--ed-card); border-color: var(--ed-line); }
 .app .app-close path { stroke: var(--ed-text); }
 .app .app-body { grid-template-columns: 340px minmax(0, 1fr); }

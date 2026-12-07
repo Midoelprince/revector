@@ -33,14 +33,14 @@
     const stage = $("[data-stage]", insp), views = $$("[data-view]", stage), loupe = $(".loupe", stage), loupeView = $("[data-loupe]", stage);
     const zoom = $("[data-zoom]", insp), fileLabel = $("[data-inspector-file]", insp), list = $("[data-examples]", insp);
     const st = { i: EX.defaultIndex, canvas: null, result: null, cx: 0, cy: 0, zoomV: +zoom.value, seam: 0.5, dy: 0, s: 1, tx: 0, ty: 0 };
-    const cache = new Map(), SHOWCASE_SIZE = 800;
+    const cache = new Map(), SHOWCASE_SIZE = 1600, TRACE_SIZE = 800;
 
     function exampleData(i) {
       if (!cache.has(i)) {
-        // drawn at 800 px on the long side: sharp enough to look right when zoomed in, and
-        // large enough to be traced at full size
-        const ex = EX.list[i], canvas = EX.render(ex, SHOWCASE_SIZE / Math.max(ex.w, ex.h));
-        cache.set(i, { canvas, result: R.trace(imageDataOf(canvas), { colors: 0, detail: 3, corners: 2, layering: "stacked" }) });
+        // shown at 1600 px on the long side (sharp on large and high-DPI screens); traced from an
+        // 800 px copy, because tracing runs on the page thread and 1600 px takes about 2 s per picture
+        const ex = EX.list[i], long = Math.max(ex.w, ex.h), canvas = EX.render(ex, SHOWCASE_SIZE / long);
+        cache.set(i, { canvas, result: R.trace(imageDataOf(EX.render(ex, TRACE_SIZE / long)), { colors: 0, detail: 3, corners: 2, layering: "stacked" }) });
       }
       return cache.get(i);
     }
@@ -72,7 +72,7 @@
       const ex = EX.list[i], d = exampleData(i);
       st.canvas = d.canvas; st.result = d.result;
       st.cx = ex.w * ex.focus[0]; st.cy = ex.h * ex.focus[1];
-      fileLabel.textContent = `${ex.name}.png  ·  ${ex.w} × ${ex.h}`;
+      fileLabel.textContent = `${ex.name}.png  ·  ${d.canvas.width} × ${d.canvas.height}`;
       const img = (src, cls) => { const im = new Image(ex.w, ex.h); im.alt = ""; im.className = cls || ""; im.draggable = false; im.src = src; return im; };
       const pixUrl = d.canvas.toDataURL("image/png");
       views[0].replaceChildren(img(pixUrl, "px"));
@@ -88,7 +88,7 @@
       const b = document.createElement("button");
       b.type = "button"; b.className = "example"; b.title = ex.name.replace(/-/g, " ");
       b.setAttribute("aria-label", "Show example: " + b.title); b.setAttribute("aria-pressed", "false");
-      const t = document.createElement("canvas"), size = 112, sc = size / Math.max(ex.w, ex.h);
+      const t = document.createElement("canvas"), size = 168, sc = size / Math.max(ex.w, ex.h); // 56 px shown, 3x for high-DPI screens
       t.width = size; t.height = size;
       const c = t.getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, size, size);
       c.translate((size - ex.w * sc) / 2, (size - ex.h * sc) / 2); c.scale(sc, sc); ex.draw(c, ex.w, ex.h);

@@ -27,13 +27,13 @@ try {
 const BRAND = "Revector";
 
 // ---------- shared pieces ----------
-// The mark: pixel steps that turn into a smooth curve at a Bézier anchor. Same shapes as scripts/make-icon.mjs.
-// The steps sit on a 4-unit grid, so they stay sharp at 16 px. The handle follows the text colour.
-// The header logo crops the empty margin (viewBox 6 4 52 52) so the mark matches the wordmark height.
-const MARK_HILL = `<path d="M8 48V40H16V32H24V24H32V16C44 16 54 28 56 48Z" fill="#e4572e"/>`;
-const logo = `<svg viewBox="6 4 52 52" aria-hidden="true" focusable="false">${MARK_HILL}<path d="M32 16H46" stroke="currentColor" stroke-width="2"/><circle cx="46" cy="16" r="2.6" fill="currentColor"/><rect x="28.5" y="12.5" width="7" height="7" fill="#fff" stroke="currentColor" stroke-width="2"/></svg>`;
-// Browser tabs show 16 to 32 px: the app-icon tile without the handle.
-const favicon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#12182b"/>${MARK_HILL}</svg>`;
+// The mark: a pen nib, smooth on the right and drawn in pixel steps on the left, with a keyhole slit
+// cut out (drawn the opposite way round, so it stays see-through). Same shapes as scripts/make-icon.mjs.
+// The header logo crops the empty margin (viewBox 5 6 54 54) so the mark matches the wordmark height.
+const MARK_NIB = `<path d="M32 6C40 14 50 24 50 32L32 60V56H29V50H25V44H21V38H17V32H14V26H18V20H22V14H26V8H30V6ZM31 36.39V54H33V36.39A4.5 4.5 0 1 0 31 36.39Z" fill="#e4572e"/>`;
+const logo = `<svg viewBox="5 6 54 54" aria-hidden="true" focusable="false">${MARK_NIB}</svg>`;
+// Browser tabs and the app icon: the mark at 90%, centred on an ink tile.
+const favicon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#12182b"/><g transform="translate(3.2 2.3) scale(.9)">${MARK_NIB}</g></svg>`;
 
 const langIcon = `<svg viewBox="0 0 26 23" aria-hidden="true" focusable="false"><path d="M5 1.5h16a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4h-9l-5 3.5v-3.5H5a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4Z" fill="currentColor"/><g fill="none" stroke="#fff" stroke-width="1.2"><circle cx="13" cy="10" r="5.6"/><path d="M7.4 10h11.2M13 4.4c-2.6 3-2.6 8.2 0 11.2M13 4.4c2.6 3 2.6 8.2 0 11.2"/></g></svg>`;
 
@@ -94,7 +94,7 @@ function nav(active) {
           ${link("/#faq-title", "FAQ", "faq")}
         </ul>
         <div class="nav-account">
-          <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" focusable="false"><path class="moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg></button>
+          <button type="button" class="theme-toggle" data-theme-toggle data-mode="auto" aria-label="Theme: automatic" title="Theme: automatic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" focusable="false"><g class="auto"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17Z" fill="currentColor"/></g><path class="moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg></button>
           <button type="button" class="nav-link lang-ar" data-lang-switch>العربية</button>
           <div class="lang">
             <button class="lang-toggle" type="button" aria-expanded="false" aria-haspopup="true" aria-label="Language: English">${langIcon}</button>

@@ -21,7 +21,7 @@ const update = process.argv.includes("--update");
 // relative change allowed before a metric counts as worse; tiny absolute changes are ignored
 const TOL = { default: 0.02, nodes: 0.05 };
 const ABS = 0.005;
-const PAGE_SCRIPTS = ["engine-bench.js", "shapes-test.js", "sign-test.js", "bench-page.js"];
+const PAGE_SCRIPTS = ["bench-examples.js", "engine-bench.js", "shapes-test.js", "sign-test.js", "bench-page.js"];
 
 if (!fs.existsSync(path.join(dist, "index.html"))) { console.error("dist/ is missing. Run npm run build first."); process.exit(2); }
 
