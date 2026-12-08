@@ -150,6 +150,8 @@
     "Pick 2 or more colors": "اختر لونين أو أكثر",
     "Make left and right halves match": "مطابقة النصفين الأيمن والأيسر",
     "Gap filler (hides hairline seams; not for cutting machines)": "سد الفجوات (يخفي الشقوق الدقيقة؛ لا يناسب مكائن القص)",
+    "Sorry, the PNG couldn't be made. Try SVG.": "عذرًا، تعذّر إنشاء ملف PNG. جرّب SVG.",
+    "Smooth gradients (SVG and PNG; not for cutting machines)": "تدرّجات ناعمة (في SVG و PNG؛ لا تناسب مكائن القص)",
     "Color": "اللون",
     "Transparent (cut out)": "شفاف (مقتطع)",
     "OK": "حسنًا",
