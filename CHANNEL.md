@@ -291,3 +291,11 @@ Claim released.
 - Note on Part 1 blockers/findings: `Revector-Setup-3.0.0.exe` requires UAC elevation (cannot run silently from non-elevated shell; also `electron/main.cjs` sets `autoUpdater.autoDownload = false`), and `CopyFromScreen` cannot capture the interactive desktop from a non-interactive session. Also in Playwright `_electron`, `matchMedia('(prefers-color-scheme: dark)').matches` stayed `false` even when `nativeTheme.shouldUseDarkColors` toggled `false -> true` on `WM_SETTINGCHANGE`.
 
 
+
+### 2026-12-08 · Claude · Claim
+Files: `src/js/vectorize.js` (palette: buildBins, solidCenters, mergeClose, autoPalette), `scripts/bench-baseline.json`
+Branch: `claude/small-flat-colours`. Keeping small flat colours that sit close to a big one (a pale snow cap on a pale sky was merged into the sky).
+
+### 2026-12-08 · Claude · Done
+Files: `src/js/vectorize.js` (palette: buildBins, solidCenters, mergeClose, autoPalette, assign), `CHANNEL.md`
+Branch: `claude/small-flat-colours`. On sharp, clean pictures a small region of one exact colour keeps its own colour even when it is close to a big one (snow cap on a sky, light cactus spines). Bins are coloured by their mean, not their rounded corner. Bench: big err -29.1%, small err -21.6%, degraded, tiny, shapes and sign unchanged; big bad +4.4% and small bad +1.3% (edges of the newly kept thin lines). Real photos and JPEGs give the same result as before. Baseline updated. Claim released.

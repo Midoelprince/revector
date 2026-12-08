@@ -34,6 +34,9 @@
   // and two pale creams into one. On grainy photos OKLab split one colour into two, so quant() turns
   // it on only for pictures without measurable noise. Scaled so black to white matches dist2 x 2.
   let clusterOk = false;
+  // flat-paint colours (FLAT_D2) are kept only on clean pictures that are also sharp: on JPEG or blurred ones
+  // the many near-identical bins are noise, not paint
+  let flatOk = false;
   const LIN = new Float64Array(256);
   for (let i = 0; i < 256; i++) { const c = i / 255; LIN[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
   function lin(v) { v = v < 0 ? 0 : v > 255 ? 255 : v; const i = v | 0; return i >= 255 ? LIN[255] : LIN[i] + (LIN[i + 1] - LIN[i]) * (v - i); }
@@ -478,20 +481,27 @@
   // "Real share" means at least 1% of the picture, held mostly in one sharp histogram peak, so the
   // steps of a smooth gradient (spread thinly over many bins) still merge as before.
   const BIG_SHARE = 0.01, KEEP_D2 = 9 * 9 * 0.6, PEAK_SHARE = 0.5;
+  // On a clean picture a bin whose pixels are all one exact colour is flat paint, however small its share
+  // (a pale snow cap on a pale sky): it keeps its own colour if it is at least FLAT_D2 from every other colour.
+  // FLAT_VAR is the largest spread (variance summed over r, g, b) that still counts as one exact colour.
+  // FLAT_MIN: fewest pixels for such a colour (on a small icon a few pixels of one exact blend are not paint)
+  const FLAT_D2 = 5 * 5 * 0.6, FLAT_VAR = 5, FLAT_MIN = 48;
   function buildBins(data, n) {
-    const count = new Uint32Array(32768), sr = new Float64Array(32768), sg = new Float64Array(32768), sb = new Float64Array(32768);
+    const count = new Uint32Array(32768), sr = new Float64Array(32768), sg = new Float64Array(32768), sb = new Float64Array(32768), sq = new Float64Array(32768);
     let opaque = 0;
     for (let i = 0, p = 0; i < n; i++, p += 4) {
       if (data[p + 3] < 128) continue;
       const r = data[p], g = data[p + 1], b = data[p + 2];
       const k = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
-      count[k]++; sr[k] += r; sg[k] += g; sb[k] += b; opaque++;
+      count[k]++; sr[k] += r; sg[k] += g; sb[k] += b; sq[k] += r * r + g * g + b * b; opaque++;
     }
-    const keys = [], cols = [], wts = [], peak = [];
+    const keys = [], cols = [], wts = [], peak = [], flat = [];
     for (let k = 0; k < 32768; k++) {
       if (!count[k]) continue;
       keys.push(k); wts.push(count[k]);
       cols.push([sr[k] / count[k], sg[k] / count[k], sb[k] / count[k]]);
+      const mr = sr[k] / count[k], mg = sg[k] / count[k], mb = sb[k] / count[k];
+      flat.push(sq[k] / count[k] - mr * mr - mg * mg - mb * mb <= FLAT_VAR);
       // how much of the nearby colour mass sits in this one bin: high for flat paint (even with
       // anti-aliasing or JPEG noise around it), low for a step inside a smooth gradient
       const r5 = k >> 10, g5 = (k >> 5) & 31, b5 = k & 31;
@@ -510,7 +520,7 @@
       }
       peak.push(top ? count[k] / around : 0);
     }
-    return { keys, cols, wts, peak, opaque };
+    return { keys, cols, wts, peak, flat, opaque };
   }
   function kmeans(bins, centers, iters) {
     const { cols, wts } = bins;
@@ -542,8 +552,10 @@
       wt[j] += bins.wts[i];
       if (top[j] < 0 || bins.wts[i] > bins.wts[top[j]]) top[j] = i;
     }
-    const big = Math.max(1, bins.opaque * BIG_SHARE);
-    return wt.map((w, j) => w >= big && top[j] >= 0 && bins.peak[top[j]] >= PEAK_SHARE && bins.wts[top[j]] >= 0.3 * w);
+    const big = Math.max(1, bins.opaque * BIG_SHARE), small = minColour(bins);
+    const solid = wt.map((w, j) => w >= big && top[j] >= 0 && bins.peak[top[j]] >= PEAK_SHARE && bins.wts[top[j]] >= 0.3 * w);
+    solid.flat = wt.map((w, j) => flatOk && top[j] >= 0 && bins.flat[top[j]] && bins.wts[top[j]] >= Math.max(small, FLAT_MIN) && bins.wts[top[j]] >= 0.3 * w);
+    return solid;
   }
   function mergeClose(bins, centers, thr) {
     let changed = true;
@@ -553,7 +565,7 @@
       outer: for (let a = 0; a < centers.length; a++) {
         for (let b = a + 1; b < centers.length; b++) {
           const d = distC(centers[a], centers[b]);
-          if (d < thr && (d < KEEP_D2 || !solid[a] || !solid[b])) {
+          if (d < thr && (d < KEEP_D2 || !solid[a] || !solid[b]) && (d < FLAT_D2 || !solid.flat[a] || !solid.flat[b])) {
             centers[a] = [(centers[a][0] + centers[b][0]) / 2, (centers[a][1] + centers[b][1]) / 2, (centers[a][2] + centers[b][2]) / 2];
             centers.splice(b, 1); changed = true; break outer;
           }
@@ -563,10 +575,11 @@
     return kmeans(bins, centers, 4);
   }
   const SPARE_D2 = 16 * 16 * 0.6, SPARE_POOL = 1.5;
+  // small but real color regions are kept: a color needs only 0.08% of the picture to stand alone
+  function minColour(bins) { return Math.max(4, bins.opaque * 0.0008); }
   function autoPalette(bins) {
     const order = bins.cols.map((_, i) => i).sort((a, b) => bins.wts[b] - bins.wts[a]);
-    // small but real color regions are kept: a color needs only 0.08% of the picture to stand alone
-    const minCount = Math.max(4, bins.opaque * 0.0008);
+    const minCount = minColour(bins);
     const mergeD = 30 * 30 * 0.6;
     const centers = [], weights = [], spare = [];
     const join = (j, c, w) => {
@@ -578,7 +591,8 @@
       const c = bins.cols[i], w = bins.wts[i];
       let j = -1, bd = Infinity;
       for (let q = 0; q < centers.length; q++) { const d = distC(c, centers[q]); if (d < bd) { bd = d; j = q; } }
-      const ownColor = w >= bins.opaque * BIG_SHARE && bins.peak[i] >= PEAK_SHARE && bd >= KEEP_D2;
+      const ownColor = (w >= bins.opaque * BIG_SHARE && bins.peak[i] >= PEAK_SHARE && bd >= KEEP_D2) ||
+        (flatOk && w >= Math.max(minCount, FLAT_MIN) && bins.flat[i] && bd >= FLAT_D2);
       if (j >= 0 && w < minCount && bd >= mergeD && centers.length < 32) spare.push(i);
       else if (j >= 0 && ((bd < mergeD && !ownColor) || w < minCount || centers.length >= 32)) join(j, c, w);
       else { centers.push(c.slice()); weights.push(w); }
@@ -2264,6 +2278,7 @@
       const filtered = snnFilter(srcData, w, h);
       say(0.1, "Finding colors…");
       clusterOk = opts.oklab != null ? !!opts.oklab : blurInfo.noise < OK_NOISE;
+      flatOk = clusterOk && (opts.__blur != null ? opts.__blur : blurInfo.blur) < BLEND_EARLY_BLUR;
       let centers, bins = null;
       if (opts.centers && opts.centers.length) centers = opts.centers.map((c) => c.slice());
       else {
@@ -2273,6 +2288,8 @@
       const labels = new Uint8Array(n);
       const assign = () => {
         const lut = new Int16Array(32768).fill(-1);
+        // a bin takes the colour nearest its mean, not nearest its corner + 4: with close flat colours the rounded value moved a big area to the wrong one
+        if (bins && flatOk) bins.keys.forEach((k, i) => { lut[k] = nearest(bins.cols[i], centers); });
         for (let i = 0, p = 0; i < n; i++, p += 4) {
           if (srcData[p + 3] < 128) { labels[i] = TRANSPARENT; continue; }
           const k = ((filtered[p] >> 3) << 10) | ((filtered[p + 1] >> 3) << 5) | (filtered[p + 2] >> 3);
@@ -2289,7 +2306,7 @@
         if (drop.size) { centers = centers.filter((_, j) => !drop.has(j)); assign(); }
       }
       say(0.2, "Cleaning blended edges…");
-      clusterOk = false;
+      clusterOk = false; flatOk = false;
       dehalo(labels, filtered, w, h, centers, 2);
       say(0.25, "Cleaning edges…"); edgeVote(labels, filtered, w, h, centers, 2);
       const blurNow = opts.__blur != null ? opts.__blur : blurInfo.blur;
