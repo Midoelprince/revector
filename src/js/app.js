@@ -164,7 +164,7 @@
       mode: "split", view: { s: 1, tx: 0, ty: 0 }, seam: 0.5,
       opts: { colors: 0, detail: 2, corners: 2, layering: "cutouts", iconLogoMode: false, shapes: true },
       pick: -1, history: [], hIdx: -1, pendingHidden: null, commitOnDone: false,
-      gapFill: false, strokes: false, edit: false, crop: false, job: 0, needFit: false,
+      gapFill: false, gradients: true, strokes: false, edit: false, crop: false, job: 0, needFit: false,
       symmetry: false, merging: false, selected: new Set()
     };
     let worker = null, workerOk = true, localSession = null, sentImage = -1, workerFail = null;
@@ -273,20 +273,26 @@
       const r = st.result, colors = layerColors(), transp = layerTransparent();
       const outline = st.mode === "outline" || st.strokes;
       const gap = !outline && st.gapFill && r.layering === "cutouts";
-      const parts = [];
+      const parts = [], defs = [];
       r.layers.forEach((layer, li) => {
         if (transp.has(li)) return;
-        const col = colors[li];
+        const col = colors[li], grad = !outline && !gap && st.gradients && col === layer.color;
         const attrs = outline ? `fill="none" stroke="${col}" stroke-width="1.2"`
           : gap ? `fill="${col}" stroke="${col}" stroke-width="1" stroke-linejoin="round"` : `fill="${col}"`;
         parts.push(`<g data-layer="${li}" ${attrs}>`);
         layer.shapes.forEach((shape, si) => {
           const k = li + ":" + si;
-          parts.push(`<path data-k="${k}"${st.hidden.has(k) ? ' style="display:none"' : ""} d="${R.shapeToPath(shape, 1)}"${outline || gap ? ' vector-effect="non-scaling-stroke"' : ""}/>`);
+          let fill = "";
+          if (grad && shape.grad) {
+            const g = shape.grad, id = "eg" + defs.length;
+            defs.push(`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${g.x1}" y1="${g.y1}" x2="${g.x2}" y2="${g.y2}"><stop offset="0" stop-color="${g.c1}"/><stop offset="1" stop-color="${g.c2}"/></linearGradient>`);
+            fill = ` fill="url(#${id})"`;
+          }
+          parts.push(`<path data-k="${k}"${fill}${st.hidden.has(k) ? ' style="display:none"' : ""} d="${R.shapeToPath(shape, 1)}"${outline || gap ? ' vector-effect="non-scaling-stroke"' : ""}/>`);
         });
         parts.push("</g>");
       });
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r.width} ${r.height}" width="${r.width}" height="${r.height}" fill-rule="evenodd" preserveAspectRatio="none">${parts.join("")}</svg>`;
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r.width} ${r.height}" width="${r.width}" height="${r.height}" fill-rule="evenodd" preserveAspectRatio="none">${defs.length ? "<defs>" + defs.join("") + "</defs>" : ""}${parts.join("")}</svg>`;
     }
 
     function render() {
@@ -419,7 +425,7 @@
         if (L.group !== ci) return;
         const g = vecLayer.querySelector(`g[data-layer="${li}"]`);
         if (!g || transp) return;
-        if (g.getAttribute("fill") !== "none") g.setAttribute("fill", value);
+        if (g.getAttribute("fill") !== "none") { g.setAttribute("fill", value); g.querySelectorAll("path[fill]").forEach((p) => p.removeAttribute("fill")); }
         if (g.hasAttribute("stroke")) g.setAttribute("stroke", value);
       });
       const sw = swatches.querySelector(`[data-cell="${ci}"]`);
@@ -579,8 +585,11 @@
           try { bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; }); }
           finally { URL.revokeObjectURL(url); }
         }
+        if (!bmp.width || !bmp.height) { fail(T("Sorry, that picture couldn't be opened.")); return; }
         const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
-        c.getContext("2d").drawImage(bmp, 0, 0);
+        const cx = c.getContext("2d");
+        if (!cx) { fail(T("Sorry, that picture couldn't be opened.")); return; } // larger than the browser's canvas limit
+        cx.drawImage(bmp, 0, 0);
         status("");
         openCanvas(c, file.name || "pasted-image.png");
       } catch (e) { fail(T("Sorry, that picture couldn't be opened.")); }
@@ -704,6 +713,7 @@
       else if (k === "corners") { st.opts.corners = +el.value; $("[data-corner-val]", root).textContent = (window.t ? window.t(cornerNames[el.value]) : cornerNames[el.value]); syncCornerMode(); retrace(false); }
       else if (k === "layering") { st.opts.layering = el.value; retrace(false); }
       else if (k === "gapFill") { st.gapFill = el.checked; render(); commit(); }
+      else if (k === "gradients") { st.gradients = el.checked; render(); commit(); }
       else if (k === "shapes") { st.opts.shapes = el.checked; retrace(false); }
       else if (k === "removeBg") { const c = bgCell(); if (c) setTransparent(st.cells.indexOf(c), el.checked); }
       else if (k === "symmetry") { st.symmetry = el.checked; st.imageId++; localSession = null; retrace(true); }
@@ -752,10 +762,10 @@
 
     // ---- undo / redo: every step stores the settings, the palette and the removed shapes ----
     function snapshot() {
-      return { opts: Object.assign({}, st.opts), symmetry: st.symmetry, gapFill: st.gapFill, hidden: Array.from(st.hidden), clusters: st.clusters, cells: JSON.stringify(st.cells) };
+      return { opts: Object.assign({}, st.opts), symmetry: st.symmetry, gapFill: st.gapFill, gradients: st.gradients, hidden: Array.from(st.hidden), clusters: st.clusters, cells: JSON.stringify(st.cells) };
     }
     function sameStep(a, b) {
-      return a.clusters === b.clusters && a.cells === b.cells && a.symmetry === b.symmetry && a.gapFill === b.gapFill
+      return a.clusters === b.clusters && a.cells === b.cells && a.symmetry === b.symmetry && a.gapFill === b.gapFill && a.gradients === b.gradients
         && JSON.stringify(a.opts) === JSON.stringify(b.opts) && a.hidden.join() === b.hidden.join();
     }
     function commit() {
@@ -780,13 +790,14 @@
       $("[data-opt=iconLogoMode]", root).checked = !!o.iconLogoMode;
       $("[data-opt=symmetry]", root).checked = st.symmetry;
       $("[data-opt=gapFill]", root).checked = st.gapFill;
+      $("[data-opt=gradients]", root).checked = st.gradients;
       $("[data-opt=removeBg]", root).checked = bgCell() ? bgCell().transparent : false;
     }
     const structureOf = (cells) => JSON.stringify(cells.map((c) => [c.members, c.transparent]));
     function restore(state) {
       clearTimeout(t); st.commitOnDone = false;
       const prev = { opts: st.opts, symmetry: st.symmetry, clusters: st.clusters, structure: structureOf(st.cells) };
-      st.opts = Object.assign({}, state.opts); st.symmetry = state.symmetry; st.gapFill = state.gapFill;
+      st.opts = Object.assign({}, state.opts); st.symmetry = state.symmetry; st.gapFill = state.gapFill; st.gradients = state.gradients !== false;
       st.clusters = state.clusters; st.cells = JSON.parse(state.cells);
       st.pick = -1; st.selected.clear(); pop.hidden = true; popCell = -1; if (st.merging) setMerging(false);
       syncControls();
@@ -822,7 +833,7 @@
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob); a.download = `${st.name}.${ext}`;
       document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     }
     const sel = $("[data-dl-format]", root);
     if (sel) {
@@ -832,7 +843,7 @@
     }
     $$("[data-dl]", root).forEach((b) => b.addEventListener("click", () => {
       if (!st.result) return;
-      const o = { width: st.orig.width, height: st.orig.height, hidden: st.hidden, colors: layerColors(), transparent: layerTransparent(), strokes: false, gapFill: st.gapFill };
+      const o = { width: st.orig.width, height: st.orig.height, hidden: st.hidden, colors: layerColors(), transparent: layerTransparent(), strokes: false, gapFill: st.gapFill, gradients: st.gradients };
       const kind = b.dataset.dl === "main" ? ((sel && sel.value) || "eps") : b.dataset.dl;
       if (kind === "svg") save(new Blob([R.toSVG(st.result, o)], { type: "image/svg+xml" }), "svg");
       else if (kind === "pdf") save(new Blob([R.toPDF(st.result, o)], { type: "application/pdf" }), "pdf");
@@ -843,8 +854,9 @@
         img.onload = () => {
           const c = document.createElement("canvas"); c.width = o.width; c.height = o.height;
           c.getContext("2d").drawImage(img, 0, 0, o.width, o.height);
-          c.toBlob((bl) => bl && save(bl, "png"), "image/png");
+          c.toBlob((bl) => (bl ? save(bl, "png") : showError(T("Sorry, the PNG couldn't be made. Try SVG."))), "image/png");
         };
+        img.onerror = () => showError(T("Sorry, the PNG couldn't be made. Try SVG."));
         img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(R.toSVG(st.result, o));
       }
     }));

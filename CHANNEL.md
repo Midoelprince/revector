@@ -303,3 +303,13 @@ Branch: `claude/small-flat-colours`. On sharp, clean pictures a small region of 
 ### 2026-12-09 · Claude · Claim and Done
 Files: `package.json` (line 3), `package-lock.json` (lines 3 and 9), `CHANNEL.md`
 Branch: `claude/release-3.1.1`. Bumps the version to 3.1.1 for the small-flat-colours engine fix (#40). Claim released.
+
+### 2026-12-09 · Claude · Claim
+Files: `src/js/vectorize.js` (gradient fills, exports), `src/js/app.js` (editor preview, worker queue, PNG export), `src/pages/index.html` (gradient option), `src/js/i18n.js`, `scripts/bench*.js`, `scripts/bench-baseline.json`, `package.json`, `package-lock.json`, `docs/`, `CHANNEL.md`
+Branch: `claude/v3.2`. Revector 3.2.0: smooth gradient fills, bug fixes found by an engine stress test and a code read.
+
+### 2026-12-09 · Claude · Done
+Branch `claude/v3.2`. Revector 3.2.0:
+- Smooth gradient fills: each Cutouts region whose colour changes smoothly gets a linear gradient in SVG and PNG (error on a sky test 4.45 -> 0.23). PDF, EPS and DXF stay flat. New option "Smooth gradients", on by default.
+- Fixes: PNG export failed silently; the desktop Save dialog could lose the file link after 4 s; 0-size or over-limit pictures could hang the editor.
+- Bench: no metric worse; baseline updated.

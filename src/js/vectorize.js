@@ -449,6 +449,7 @@
     const pt = (p) => [p[0] * k, p[1] * k];
     return shapes.map((s) => Object.assign({}, s, {
       area: s.area * k * k,
+      grad: s.grad ? Object.assign({}, s.grad, { x1: s.grad.x1 * k, y1: s.grad.y1 * k, x2: s.grad.x2 * k, y2: s.grad.y2 * k }) : undefined,
       contours: s.contours.map((c) => ({ start: pt(c.start), segs: c.segs.map((g) => g.l ? { l: pt(g.l) } : { c: g.c.map((v) => v * k) }) }))
     }));
   }
@@ -2178,6 +2179,72 @@
     return { shapes, nodes };
   }
 
+  // ---------------- 6c. gradient fills ----------------
+  // A region whose colour changes smoothly (a sky, a shaded button) used to come out as flat bands.
+  // Its inner pixels are fitted with a colour plane c = mean + bx*x + by*y per channel. When the plane
+  // explains at least GRAD_GAIN of the colour variance and the colour changes by GRAD_SPAN levels or
+  // more across the region, the region gets a linear gradient along the plane's main direction.
+  // Neighbouring bands of one gradient each fit the same slope, so their shared borders disappear.
+  // GRAD_MIN: fewest inner source pixels; GRAD_REACH: gradient ends at +-sqrt(3) standard deviations
+  // of the region along the direction (the exact ends for an even spread).
+  const GRAD_MIN = 150, GRAD_GAIN = 0.5, GRAD_SPAN = 10, GRAD_REACH = Math.sqrt(3);
+  function addGradients(shapes, labels, w, h, comp, data, sw, S) {
+    let maxId = -1;
+    shapes.forEach((sh, cid) => { if (sh.label !== TRANSPARENT && cid > maxId) maxId = cid; });
+    if (maxId < 0) return 0;
+    const A = new Float64Array((maxId + 1) * 18), d = S; // d: an edge pixel is one source pixel from another colour
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, l = labels[i];
+      if (l === TRANSPARENT) continue;
+      if (x < d || y < d || x >= w - d || y >= h - d) continue;
+      if (labels[i - d] !== l || labels[i + d] !== l || labels[i - d * w] !== l || labels[i + d * w] !== l) continue;
+      const c = comp[i];
+      if (c < 0 || c > maxId) continue;
+      const p = (((y / S) | 0) * sw + ((x / S) | 0)) * 4;
+      if (data[p + 3] < 128) continue;
+      const X = x + 0.5, Y = y + 0.5, o = c * 18;
+      A[o]++; A[o + 1] += X; A[o + 2] += Y; A[o + 3] += X * X; A[o + 4] += X * Y; A[o + 5] += Y * Y;
+      for (let ch = 0; ch < 3; ch++) { const v = data[p + ch], q = o + 6 + ch * 4; A[q] += v; A[q + 1] += X * v; A[q + 2] += Y * v; A[q + 3] += v * v; }
+    }
+    let made = 0;
+    shapes.forEach((sh, cid) => {
+      if (sh.label === TRANSPARENT || cid > maxId) return;
+      const o = cid * 18, n = A[o];
+      if (n < GRAD_MIN * S * S) return;
+      const mx = A[o + 1] / n, my = A[o + 2] / n;
+      const cxx = A[o + 3] / n - mx * mx, cxy = A[o + 4] / n - mx * my, cyy = A[o + 5] / n - my * my;
+      const det = cxx * cyy - cxy * cxy;
+      if (!(det > 1e-6)) return;
+      let flat = 0, plane = 0, gxx = 0, gxy = 0, gyy = 0;
+      const B = [], M = [];
+      for (let ch = 0; ch < 3; ch++) {
+        const q = o + 6 + ch * 4, m = A[q] / n;
+        const vx = A[q + 1] / n - mx * m, vy = A[q + 2] / n - my * m, vv = A[q + 3] / n - m * m;
+        const bx = (cyy * vx - cxy * vy) / det, by = (cxx * vy - cxy * vx) / det;
+        flat += vv; plane += vv - (bx * vx + by * vy);
+        B.push([bx, by]); M.push(m);
+        gxx += bx * bx; gxy += bx * by; gyy += by * by;
+      }
+      if (!(flat > 0) || plane > GRAD_GAIN * flat) return;
+      // main direction: the larger eigenvector of the summed slope matrix
+      const tr = gxx + gyy, l1 = tr / 2 + Math.sqrt(Math.max(0, tr * tr / 4 - (gxx * gyy - gxy * gxy)));
+      let dx = gxy, dy = l1 - gxx;
+      if (Math.abs(dx) + Math.abs(dy) < 1e-12) { dx = gxx >= gyy ? 1 : 0; dy = 1 - dx; }
+      const len = Math.hypot(dx, dy); dx /= len; dy /= len;
+      const reach = GRAD_REACH * Math.sqrt(Math.max(0, dx * dx * cxx + 2 * dx * dy * cxy + dy * dy * cyy));
+      const c1 = [], c2 = [];
+      let span = 0;
+      for (let ch = 0; ch < 3; ch++) {
+        const k = (B[ch][0] * dx + B[ch][1] * dy) * reach;
+        c1.push(M[ch] - k); c2.push(M[ch] + k); span = Math.max(span, Math.abs(2 * k));
+      }
+      if (span < GRAD_SPAN) return;
+      sh.grad = { x1: mx - dx * reach, y1: my - dy * reach, x2: mx + dx * reach, y2: my + dy * reach, c1: hex(c1), c2: hex(c2) };
+      made++;
+    });
+    return made;
+  }
+
   // ---------------- 6b. stacked ----------------
   function traceStacked(labels, w, h, order, settings, comp, queue, say) {
     const n = w * h, mask = new Uint8Array(n), mlab = new Uint8Array(n);
@@ -2335,7 +2402,7 @@
     }
 
     function trace(options, progress) {
-      const opts = Object.assign({ colors: 0, detail: 2, corners: 2, layering: "cutouts", iconLogoMode: false, reconstruct: true, shapes: true, groups: null, transparent: [] }, options || {});
+      const opts = Object.assign({ colors: 0, detail: 2, corners: 2, layering: "cutouts", iconLogoMode: false, reconstruct: true, shapes: true, gradients: true, groups: null, transparent: [] }, options || {});
       const say = progress || function () {};
       const recon = opts.reconstruct !== false && Math.max(w, h) < RECON_MAX && w > 1 && h > 1;
       const S = recon ? RECON_SCALE : 1;
@@ -2441,11 +2508,12 @@
         say(0.45, "Tracing shared borders…");
         const r = traceCutouts(tl, tw, th, settings, tc, tq, say);
         nodes = r.nodes;
+        if (opts.gradients) { say(0.95, "Fitting gradients…"); addGradients(r.shapes, tl, tw, th, tc, data, w, S); }
         const byLabel = new Map();
         r.shapes.forEach((s) => {
           if (s.label === TRANSPARENT) return;
           if (!byLabel.has(s.label)) byLabel.set(s.label, []);
-          byLabel.get(s.label).push({ contours: s.contours, area: s.area });
+          byLabel.get(s.label).push(s.grad ? { contours: s.contours, area: s.area, grad: s.grad } : { contours: s.contours, area: s.area });
         });
         layers = order.filter((g) => byLabel.has(g)).map((g) => ({
           group: g, color: hex(gcolor[g]), transparent: transparent.has(g),
@@ -2489,7 +2557,9 @@
       const transparent = o.transparent ? o.transparent.has(li) : layer.transparent;
       if (transparent) return;
       const color = (o.colors && o.colors[li]) || layer.color;
-      layer.shapes.forEach((shape, si) => { if (!o.hidden || !o.hidden.has(li + ":" + si)) out.push({ li, si, shape, color }); });
+      // a gradient belongs to the traced colour: a recoloured or merged colour is drawn flat
+      const grad = o.gradients !== false && color === layer.color;
+      layer.shapes.forEach((shape, si) => { if (!o.hidden || !o.hidden.has(li + ":" + si)) out.push({ li, si, shape, color, grad: grad && shape.grad ? shape.grad : null }); });
     });
     return out;
   }
@@ -2508,17 +2578,23 @@
     o = o || {};
     const W = o.width || result.width, H = o.height || result.height;
     const gap = useGap(result, o);
-    let body = "", current = null;
+    let body = "", current = null, defs = "", gi = 0;
     for (const it of visibleShapes(result, o)) {
       if (current !== it.li) {
         if (current !== null) body += "</g>\n";
         body += gap ? `<g fill="${it.color}" stroke="${it.color}" stroke-width="${GAP_WIDTH}" stroke-linejoin="round">` : `<g fill="${it.color}" stroke="none">`;
         current = it.li;
       }
-      body += `<path fill-rule="evenodd" d="${shapeToPath(it.shape, 1)}"/>`;
+      let fill = "";
+      if (it.grad && !gap) {
+        const g = it.grad, id = "rg" + gi++;
+        defs += `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f(g.x1)}" y1="${f(g.y1)}" x2="${f(g.x2)}" y2="${f(g.y2)}"><stop offset="0" stop-color="${g.c1}"/><stop offset="1" stop-color="${g.c2}"/></linearGradient>`;
+        fill = ` fill="url(#${id})"`;
+      }
+      body += `<path${fill} fill-rule="evenodd" d="${shapeToPath(it.shape, 1)}"/>`;
     }
     if (current !== null) body += "</g>\n";
-    const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" version="1.1" x="0px" y="0px" width="${W}px" height="${H}px" viewBox="0 0 ${result.width} ${result.height}" preserveAspectRatio="none">\n${body}</svg>\n`;
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" version="1.1" x="0px" y="0px" width="${W}px" height="${H}px" viewBox="0 0 ${result.width} ${result.height}" preserveAspectRatio="none">\n${defs ? `<defs>${defs}</defs>\n` : ""}${body}</svg>\n`;
     return gap ? svg : sanitizeExport(svg, "svg");
   }
 
