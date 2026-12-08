@@ -489,6 +489,7 @@
     $("[data-pop-reset]", pop).addEventListener("click", () => {
       if (popCell < 0) return;
       setPicker(cellColorFromMembers(st.cells[popCell].members), false);
+      render(); // back to the traced colour: its gradient returns, as in the download
     });
     $("[data-pop-transparent]", pop).addEventListener("click", (e) => {
       if (popCell < 0) return;

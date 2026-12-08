@@ -310,6 +310,6 @@ Branch: `claude/v3.2`. Revector 3.2.0: smooth gradient fills, bug fixes found by
 
 ### 2026-12-09 · Claude · Done
 Branch `claude/v3.2`. Revector 3.2.0:
-- Smooth gradient fills: each Cutouts region whose colour changes smoothly gets a linear gradient in SVG and PNG (error on a sky test 4.45 -> 0.23). PDF, EPS and DXF stay flat. New option "Smooth gradients", on by default.
+- Smooth gradient fills: each Cutouts region whose colour changes smoothly gets a linear gradient in SVG and PNG (error on a sky test 4.45 -> 0.23). PDF, EPS and DXF stay flat. New option "Smooth gradients", on by default; off in Icon/Logo mode. A staircase of flat colours is not taken for a gradient.
 - Fixes: PNG export failed silently; the desktop Save dialog could lose the file link after 4 s; 0-size or over-limit pictures could hang the editor.
-- Bench: no metric worse; baseline updated.
+- Bench: every metric identical to 3.1.1 (no gradients on flat art). The worker queue was checked: no bug found.

@@ -2187,26 +2187,33 @@
   // Neighbouring bands of one gradient each fit the same slope, so their shared borders disappear.
   // GRAD_MIN: fewest inner source pixels; GRAD_REACH: gradient ends at +-sqrt(3) standard deviations
   // of the region along the direction (the exact ends for an even spread).
-  const GRAD_MIN = 150, GRAD_GAIN = 0.5, GRAD_SPAN = 10, GRAD_REACH = Math.sqrt(3);
+  // A staircase of flat colours merged into one region also fits a plane well, so a candidate must
+  // also hold at least GRAD_LEVELS distinct colours, none of them on more than GRAD_TOP of its pixels.
+  const GRAD_MIN = 150, GRAD_GAIN = 0.15, GRAD_SPAN = 10, GRAD_REACH = Math.sqrt(3), GRAD_LEVELS = 8, GRAD_TOP = 0.25;
   function addGradients(shapes, labels, w, h, comp, data, sw, S) {
     let maxId = -1;
     shapes.forEach((sh, cid) => { if (sh.label !== TRANSPARENT && cid > maxId) maxId = cid; });
     if (maxId < 0) return 0;
     const A = new Float64Array((maxId + 1) * 18), d = S; // d: an edge pixel is one source pixel from another colour
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    // source pixel offset of an inner pixel of a region, or -1
+    const inner = (x, y) => {
       const i = y * w + x, l = labels[i];
-      if (l === TRANSPARENT) continue;
-      if (x < d || y < d || x >= w - d || y >= h - d) continue;
-      if (labels[i - d] !== l || labels[i + d] !== l || labels[i - d * w] !== l || labels[i + d * w] !== l) continue;
+      if (l === TRANSPARENT || x < d || y < d || x >= w - d || y >= h - d) return -1;
+      if (labels[i - d] !== l || labels[i + d] !== l || labels[i - d * w] !== l || labels[i + d * w] !== l) return -1;
       const c = comp[i];
-      if (c < 0 || c > maxId) continue;
+      if (c < 0 || c > maxId) return -1;
       const p = (((y / S) | 0) * sw + ((x / S) | 0)) * 4;
-      if (data[p + 3] < 128) continue;
+      return data[p + 3] < 128 ? -1 : p;
+    };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const p = inner(x, y);
+      if (p < 0) continue;
+      const c = comp[y * w + x];
       const X = x + 0.5, Y = y + 0.5, o = c * 18;
       A[o]++; A[o + 1] += X; A[o + 2] += Y; A[o + 3] += X * X; A[o + 4] += X * Y; A[o + 5] += Y * Y;
       for (let ch = 0; ch < 3; ch++) { const v = data[p + ch], q = o + 6 + ch * 4; A[q] += v; A[q + 1] += X * v; A[q + 2] += Y * v; A[q + 3] += v * v; }
     }
-    let made = 0;
+    const cand = new Map();
     shapes.forEach((sh, cid) => {
       if (sh.label === TRANSPARENT || cid > maxId) return;
       const o = cid * 18, n = A[o];
@@ -2239,7 +2246,27 @@
         c1.push(M[ch] - k); c2.push(M[ch] + k); span = Math.max(span, Math.abs(2 * k));
       }
       if (span < GRAD_SPAN) return;
-      sh.grad = { x1: mx - dx * reach, y1: my - dy * reach, x2: mx + dx * reach, y2: my + dy * reach, c1: hex(c1), c2: hex(c2) };
+      cand.set(cid, { x1: mx - dx * reach, y1: my - dy * reach, x2: mx + dx * reach, y2: my + dy * reach, c1: hex(c1), c2: hex(c2) });
+    });
+    if (!cand.size) return 0;
+    // second pass, candidates only: count each region's distinct colours (one count per source pixel)
+    const hist = new Map();
+    cand.forEach((_, cid) => hist.set(cid, new Map()));
+    for (let y = 0; y < h; y += S) for (let x = 0; x < w; x += S) {
+      const m = hist.get(comp[y * w + x]);
+      if (!m) continue;
+      const p = inner(x, y);
+      if (p < 0) continue;
+      const k = (data[p] << 16) | (data[p + 1] << 8) | data[p + 2];
+      m.set(k, (m.get(k) || 0) + 1);
+    }
+    let made = 0;
+    cand.forEach((g, cid) => {
+      const m = hist.get(cid);
+      let n = 0, top = 0;
+      m.forEach((v) => { n += v; if (v > top) top = v; });
+      if (m.size < GRAD_LEVELS || top > GRAD_TOP * n) return;
+      shapes.get(cid).grad = g;
       made++;
     });
     return made;
@@ -2508,7 +2535,8 @@
         say(0.45, "Tracing shared borders…");
         const r = traceCutouts(tl, tw, th, settings, tc, tq, say);
         nodes = r.nodes;
-        if (opts.gradients) { say(0.95, "Fitting gradients…"); addGradients(r.shapes, tl, tw, th, tc, data, w, S); }
+        // logo mode asks for flat colours
+        if (opts.gradients && !opts.iconLogoMode) { say(0.95, "Fitting gradients…"); addGradients(r.shapes, tl, tw, th, tc, data, w, S); }
         const byLabel = new Map();
         r.shapes.forEach((s) => {
           if (s.label === TRANSPARENT) return;
