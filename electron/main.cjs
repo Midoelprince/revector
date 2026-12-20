@@ -58,15 +58,13 @@ function resolveFile(address) {
   return null;
 }
 
+const notFound = () => new Response("Not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+
 async function serve(request) {
   const file = resolveFile(request.url);
-  if (!file) {
-    return new Response("Not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
-  }
+  if (!file) return notFound();
   let body;
-  try { body = await fs.promises.readFile(file); } catch (_) {
-    return new Response("Not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
-  }
+  try { body = await fs.promises.readFile(file); } catch (_) { return notFound(); }
   return new Response(body, {
     status: 200,
     headers: {
@@ -225,7 +223,7 @@ ipcMain.handle("download:reveal", (_event, id) => {
 });
 ipcMain.handle("download:open", async (_event, id) => {
   const file = savedFiles.get(Number(id));
-  if (!file || !isFile(file)) return false;
+  if (!file || !isFile(file) || !FILE_TYPES[path.extname(file).toLowerCase()]) return false;
   return (await shell.openPath(file)) === "";
 });
 
