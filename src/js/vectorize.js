@@ -1573,14 +1573,15 @@
       for (let i = 0; i < 2 * k; i++) { const a = phi + i * Math.PI / k, rr = i % 2 ? r : R; V.push([cx + rr * Math.cos(a), cy + rr * Math.sin(a)]); }
       return V;
     };
-    const cost = (V) => { let s = 0; for (let i = 0; i < n; i++) s += polyDist(V, px[i], py[i]); return s / n; };
+    // cap: stop once the mean cannot fall below it (the sum only grows), so the result still compares the same
+    const cost = (V, cap) => { let s = 0; for (let i = 0; i < n; i++) { s += polyDist(V, px[i], py[i]); if (s / n >= cap) return s / n; } return s / n; };
     let V = build(phi, R, r), c = cost(V);
     // small coordinate search on angle and both radii
     let stepA = Math.PI / k / 20, stepR = 0.04 * R;
     for (let it = 0; it < 30 && stepR > 0.02 * sc; it++) {
       let moved = false;
       for (const [dp, dR, dr] of [[stepA, 0, 0], [-stepA, 0, 0], [0, stepR, 0], [0, -stepR, 0], [0, 0, stepR], [0, 0, -stepR]]) {
-        const W = build(phi + dp, R + dR, r + dr), cw = cost(W);
+        const W = build(phi + dp, R + dR, r + dr), cw = cost(W, c);
         if (cw < c) { c = cw; phi += dp; R += dR; r += dr; V = W; moved = true; }
       }
       if (!moved) { stepA /= 2; stepR /= 2; }
@@ -1602,8 +1603,10 @@
     const tol = Math.min(1.1, 0.45 + 0.008 * size) * (1 + (settings.blur || 0) * (settings.__primBlur != null ? settings.__primBlur : PRIM_BLUR)) * sc, stair = 0.5;
     const accept = (dist) => {
       let mx = 0, sum = 0;
-      for (let i = 0; i < n; i++) { const d = dist(px[i], py[i]); if (d > mx) mx = d; sum += d; }
-      return mx <= tol + stair && sum / n <= 0.45 * tol + 0.35 ? mx : Infinity;
+      const lim = tol + stair, meanLim = 0.45 * tol + 0.35;
+      // a miss is final as soon as one point is too far or the sum alone is too big (most outlines are not shapes)
+      for (let i = 0; i < n; i++) { const d = dist(px[i], py[i]); if (d > mx) { mx = d; if (mx > lim) return Infinity; } sum += d; if (sum / n > meanLim) return Infinity; }
+      return mx <= lim && sum / n <= meanLim ? mx : Infinity;
     };
     const ccw = M.sign;
     const cands = [];
@@ -1639,8 +1642,33 @@
       // The bounding box of a slanted staircase sits up to ~0.7 px outside the true sides, which
       // throws an area-based radius off; instead search the inset and corner radius that best
       // match the outline (a sample of it, for speed).
+      // An outline point far from every box the search below can return (the five insets, any radius)
+      // makes the check at the end fail anyway, so the search is skipped. Probes: the point deepest
+      // inside the box and a spread of others. The distance moves at most dr when the radius moves dr,
+      // so radii tried every g miss the true minimum by at most g / 2.
+      let far = false;
+      {
+        const g = 0.5 * sc, lim = tol + stair + g / 2 + 1e-6, probes = [];
+        let deep = 0, deepD = -Infinity;
+        for (let i = 0; i < n; i++) { const dx = px[i] - cx, dy = py[i] - cy, dd = Math.min(hw - Math.abs(dx * cs + dy * sn), hh - Math.abs(-dx * sn + dy * cs)); if (dd > deepD) { deepD = dd; deep = i; } }
+        probes.push(deep);
+        for (let k = 0; k < 16; k++) probes.push(Math.floor(k * n / 16));
+        for (const i of probes) {
+          const dx = px[i] - cx, dy = py[i] - cy, u = dx * cs + dy * sn, v = -dx * sn + dy * cs;
+          let near = false;
+          for (let inset = 0; inset <= 0.8 * sc && !near; inset += 0.2 * sc) {
+            const w2 = hw - inset, h2 = hh - inset, rmax = Math.min(w2, h2);
+            for (let rr = 0; ; rr = Math.min(rr + g, rmax)) { if (roundRectDist(u, v, w2, h2, rr) <= lim) { near = true; break; } if (rr >= rmax) break; }
+          }
+          if (!near) { far = true; break; }
+        }
+      }
+      if (!far) {
       const step = Math.max(1, Math.floor(n / 600));
-      const meanDist = (w2, h2, rr) => { let sm = 0, k = 0; for (let i = 0; i < n; i += step) { const dx = px[i] - cx, dy = py[i] - cy; sm += roundRectDist(dx * cs + dy * sn, -dx * sn + dy * cs, w2, h2, rr); k++; } return sm / k; };
+      // the sampled points in the box frame, rotated once instead of in each of the ~300 calls below
+      const su = [], sv = [];
+      for (let i = 0; i < n; i += step) { const dx = px[i] - cx, dy = py[i] - cy; su.push(dx * cs + dy * sn); sv.push(-dx * sn + dy * cs); }
+      const meanDist = (w2, h2, rr) => { let sm = 0; for (let k = 0; k < su.length; k++) sm += roundRectDist(su[k], sv[k], w2, h2, rr); return sm / su.length; };
       let r = Math.sqrt(Math.max(0, 4 * hw * hh - M.area) / (4 - Math.PI));
       r = Math.min(r, hw, hh);
       let bestFit = { d: Infinity, inset: 0, r };
@@ -1660,6 +1688,7 @@
       if (r < ((settings.roundMin || 1.0) + (settings.__roundBlur != null ? settings.__roundBlur : ROUND_BLUR) * (settings.blur || 0)) * sc) r = 0;
       const e = accept((x, y) => { const dx = x - cx, dy = y - cy; return roundRectDist(dx * cs + dy * sn, -dx * sn + dy * cs, hw, hh, r); });
       if (e < Infinity) cands.push({ e, path: () => primitivePath(roundRectSegs(hw, hh, r), cx, cy, th, ccw) });
+      }
     }
     // polygons: triangle .. octagon, for outlines that are convex
     if (settings.polygons !== false) {
