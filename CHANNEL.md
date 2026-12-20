@@ -324,3 +324,7 @@ Branch `claude/audit-fixes`. Fixes from a code audit, one commit per group:
 - Dependencies: electron 45.8.2, cross-spawn 7.1.2 (critical advisory), tar 7.5.24, fonts 5.3.1. Not done: tar 8 (major), electron-builder chain, electron-updater semver pin.
 - Cleanups: one gradient writer for export and preview (`Revector.gradientDef`); removed the stray `ptSegDistSq` global, unused `svgFrom` options and the old dist/desktop move; dev server answers 400 on a bad URL; the desktop file server answers 404 if a file vanishes.
 - Checks: build, bench (no change), real app run (example trace, editor gradients, camera denied, no CSP errors), local installer build 130 MB. Claim released.
+
+### 2026-12-20 · Claude · Claim and Done
+Files: `package.json`, `package-lock.json`, `CHANNEL.md`
+Branch: `claude/version-3.2.1`. Bumps the version to 3.2.1 for the audit fixes (#44). Claim released.
