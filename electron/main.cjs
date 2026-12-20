@@ -225,7 +225,7 @@ ipcMain.handle("download:reveal", (_event, id) => {
 });
 ipcMain.handle("download:open", async (_event, id) => {
   const file = savedFiles.get(Number(id));
-  if (!file || !isFile(file)) return false;
+  if (!file || !isFile(file) || !FILE_TYPES[path.extname(file).toLowerCase()]) return false;
   return (await shell.openPath(file)) === "";
 });
 

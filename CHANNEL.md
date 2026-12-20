@@ -332,3 +332,7 @@ Branch: `claude/version-3.2.1`. Bumps the version to 3.2.1 for the audit fixes (
 ### 2026-12-20 · Claude · Claim and Done
 Files: `src/js/desktop.js`, `CHANNEL.md`
 Branch: `claude/dark-desktop-buttons`. In dark mode the "Show in Folder" button had white text on a light background. Desktop popups now use `--on-inverse` and `--on-accent` instead of a fixed white. Light mode is unchanged. Claim released.
+
+### 2026-12-20 · Claude · Claim
+Files: `electron/main.cjs`, `scripts/contrast.mjs`, `CHANNEL.md`
+Branch: `claude/audit-fixes-2`. Second audit: Open File only opens exported file types; one 404 reply; contrast check also catches fixed text colours in desktop popups.
