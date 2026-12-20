@@ -289,6 +289,7 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(null); // clean window: no File/Edit/View bar
     protocol.handle(SCHEME, serve);
     trackDownloads(session.defaultSession);
+    session.defaultSession.setPermissionRequestHandler((_wc, _permission, done) => done(false));
     createWindow();
 
     // Quiet check a few seconds after launch (installed app only).

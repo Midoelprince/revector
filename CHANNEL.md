@@ -313,3 +313,7 @@ Branch `claude/v3.2`. Revector 3.2.0:
 - Smooth gradient fills: each Cutouts region whose colour changes smoothly gets a linear gradient in SVG and PNG (error on a sky test 4.45 -> 0.23). PDF, EPS and DXF stay flat. New option "Smooth gradients", on by default; off in Icon/Logo mode. A staircase of flat colours is not taken for a gradient.
 - Fixes: PNG export failed silently; the desktop Save dialog could lose the file link after 4 s; 0-size or over-limit pictures could hang the editor.
 - Bench: every metric identical to 3.1.1 (no gradients on flat art). The worker queue was checked: no bug found.
+
+### 2026-12-20 · Claude · Claim
+Files: `.github/workflows/release.yml`, `build.mjs`, `electron/main.cjs`, `package.json`, `package-lock.json`, `src/js/app.js`, `src/js/vectorize.js`, `scripts/serve.mjs`, `CHANNEL.md`
+Branch: `claude/audit-fixes`. Fixes from a code audit: security hardening, patch and minor dependency updates, small cleanups.
