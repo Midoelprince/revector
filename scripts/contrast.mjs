@@ -48,5 +48,9 @@ for (const [fg, bg, min] of edPairs) {
   if (r < min) fails.push(`editor: --${fg} on --${bg} is ${r.toFixed(2)}:1, needs ${min}:1`);
 }
 
+// The desktop popups (src/js/desktop.js) sit on theme colours; a fixed text colour there breaks one theme.
+const desktopJs = fs.readFileSync(path.join(root, "src", "js", "desktop.js"), "utf8");
+for (const m of desktopJs.matchAll(/[{;]color:#[0-9a-f]{3,6}\b/gi)) fails.push(`src/js/desktop.js: fixed text colour "${m[0].slice(1)}"; use a theme token such as var(--on-inverse)`);
+
 if (fails.length) { console.error("Contrast check failed:\n  " + fails.join("\n  ")); process.exit(1); }
 console.log(`Contrast check passed: ${checked} colour pairs.`);

@@ -336,3 +336,6 @@ Branch: `claude/dark-desktop-buttons`. In dark mode the "Show in Folder" button 
 ### 2026-12-20 · Claude · Claim
 Files: `electron/main.cjs`, `scripts/contrast.mjs`, `CHANNEL.md`
 Branch: `claude/audit-fixes-2`. Second audit: Open File only opens exported file types; one 404 reply; contrast check also catches fixed text colours in desktop popups.
+
+### 2026-12-20 · Claude · Done
+Branch `claude/audit-fixes-2`. Open File refuses anything but .svg/.pdf/.eps/.dxf/.png (tested: a saved test.exe is not opened). The app file server has one 404 reply. `scripts/contrast.mjs` fails on a fixed text colour in `src/js/desktop.js` (tested: it flags all four in the old file). Build and bench pass. Claim released.
