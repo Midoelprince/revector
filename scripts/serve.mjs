@@ -4,7 +4,8 @@ import path from 'node:path';
 const root = path.resolve('dist');
 const mime = {'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.ico':'image/x-icon'};
 const server = http.createServer((req,res)=>{
-  let pathname = decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+  let pathname;
+  try { pathname = decodeURIComponent(new URL(req.url,'http://localhost').pathname); } catch { res.writeHead(400); return res.end(); }
   if (pathname === '/') pathname = '/index.html';
   let file = path.join(root, pathname.replace(/^\//,''));
   if (file !== root && !file.startsWith(root + path.sep)) { res.writeHead(403); return res.end(); }

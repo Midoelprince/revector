@@ -9,18 +9,8 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const src = path.join(root, "src");
 const dist = path.join(root, "dist");
 
-// Clear the old site, but keep dist/desktop (the Windows installers from `npm run dist`).
+// dist/ holds only the website; the Windows installers go to release/.
 fs.mkdirSync(dist, { recursive: true });
-// One-time move: older builds kept the Windows installers in dist/desktop.
-// They now live in release/, so dist/ holds only the website.
-const oldDesktop = path.join(dist, "desktop");
-const release = path.join(root, "release");
-try {
-  if (fs.existsSync(oldDesktop)) {
-    if (fs.existsSync(release)) fs.rmSync(oldDesktop, { recursive: true, force: true });
-    else fs.renameSync(oldDesktop, release);
-  }
-} catch (e) { console.warn("Could not move dist/desktop:", e.message); }
 // Keep existing pages (they are overwritten in place) so dist/index.html never disappears mid-build.
 // Nothing in dist/ is deleted any more: every file is simply rewritten in place.
 
