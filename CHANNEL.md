@@ -339,3 +339,7 @@ Branch: `claude/audit-fixes-2`. Second audit: Open File only opens exported file
 
 ### 2026-12-20 · Claude · Done
 Branch `claude/audit-fixes-2`. Open File refuses anything but .svg/.pdf/.eps/.dxf/.png (tested: a saved test.exe is not opened). The app file server has one 404 reply. `scripts/contrast.mjs` fails on a fixed text colour in `src/js/desktop.js` (tested: it flags all four in the old file). Build and bench pass. Claim released.
+
+### 2026-12-20 · Claude · Claim and Done
+Files: `package.json`, `package-lock.json`, `CHANNEL.md`
+Branch: `claude/version-3.2.2`. Bumps the version to 3.2.2 for #46 and #47. Claim released.
