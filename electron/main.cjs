@@ -63,7 +63,10 @@ async function serve(request) {
   if (!file) {
     return new Response("Not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
   }
-  const body = await fs.promises.readFile(file);
+  let body;
+  try { body = await fs.promises.readFile(file); } catch (_) {
+    return new Response("Not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+  }
   return new Response(body, {
     status: 200,
     headers: {
@@ -289,6 +292,7 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(null); // clean window: no File/Edit/View bar
     protocol.handle(SCHEME, serve);
     trackDownloads(session.defaultSession);
+    session.defaultSession.setPermissionRequestHandler((_wc, _permission, done) => done(false));
     createWindow();
 
     // Quiet check a few seconds after launch (installed app only).

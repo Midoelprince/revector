@@ -2602,6 +2602,12 @@
     return text;
   }
 
+  // One <linearGradient> for a shape's grad; fmt formats the coordinates (the editor passes none).
+  function gradientDef(id, g, fmt) {
+    const n = fmt || String;
+    return `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${n(g.x1)}" y1="${n(g.y1)}" x2="${n(g.x2)}" y2="${n(g.y2)}"><stop offset="0" stop-color="${g.c1}"/><stop offset="1" stop-color="${g.c2}"/></linearGradient>`;
+  }
+
   function toSVG(result, o) {
     o = o || {};
     const W = o.width || result.width, H = o.height || result.height;
@@ -2616,7 +2622,7 @@
       let fill = "";
       if (it.grad && !gap) {
         const g = it.grad, id = "rg" + gi++;
-        defs += `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f(g.x1)}" y1="${f(g.y1)}" x2="${f(g.x2)}" y2="${f(g.y2)}"><stop offset="0" stop-color="${g.c1}"/><stop offset="1" stop-color="${g.c2}"/></linearGradient>`;
+        defs += gradientDef(id, g, f);
         fill = ` fill="url(#${id})"`;
       }
       body += `<path${fill} fill-rule="evenodd" d="${shapeToPath(it.shape, 1)}"/>`;
@@ -2714,6 +2720,5 @@
     return L.join("\r\n") + "\r\n";
   }
 
-  global.ptSegDistSq = ptSegDistSq;
-  global.Revector = { trace, createSession, toSVG, toPDF, toEPS, toDXF, shapeToPath, contourToPath, sanitizeExport, binarizeImageData, binarizeCanvas, ptSegDistSq, simplifyDP, postSimplifySegs };
+  global.Revector = { trace, createSession, toSVG, gradientDef, toPDF, toEPS, toDXF, shapeToPath, contourToPath, sanitizeExport, binarizeImageData, binarizeCanvas, ptSegDistSq, simplifyDP, postSimplifySegs };
 })(typeof self !== "undefined" ? self : globalThis);

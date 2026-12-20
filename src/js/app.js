@@ -14,13 +14,12 @@
     o = o || {};
     const parts = [];
     result.layers.forEach((layer, li) => {
-      const col = (o.colors && o.colors[li]) || layer.color;
+      const col = layer.color;
       const attrs = o.strokes ? `fill="none" stroke="${o.stroke || col}" stroke-width="${o.width || 1}" vector-effect="non-scaling-stroke"` : `fill="${col}"`;
       parts.push(`<g data-layer="${li}" ${attrs}>`);
       layer.shapes.forEach((shape, si) => {
         const k = li + ":" + si;
-        const hidden = o.hidden && o.hidden.has(k);
-        parts.push(`<path data-k="${k}"${hidden ? ' style="display:none"' : ""} d="${R.shapeToPath(shape, 1)}"${o.strokes ? ' vector-effect="non-scaling-stroke"' : ""}/>`);
+        parts.push(`<path data-k="${k}" d="${R.shapeToPath(shape, 1)}"${o.strokes ? ' vector-effect="non-scaling-stroke"' : ""}/>`);
       });
       parts.push("</g>");
     });
@@ -285,7 +284,7 @@
           let fill = "";
           if (grad && shape.grad) {
             const g = shape.grad, id = "eg" + defs.length;
-            defs.push(`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${g.x1}" y1="${g.y1}" x2="${g.x2}" y2="${g.y2}"><stop offset="0" stop-color="${g.c1}"/><stop offset="1" stop-color="${g.c2}"/></linearGradient>`);
+            defs.push(R.gradientDef(id, g));
             fill = ` fill="url(#${id})"`;
           }
           parts.push(`<path data-k="${k}"${fill}${st.hidden.has(k) ? ' style="display:none"' : ""} d="${R.shapeToPath(shape, 1)}"${outline || gap ? ' vector-effect="non-scaling-stroke"' : ""}/>`);
