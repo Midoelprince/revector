@@ -1664,30 +1664,30 @@
         }
       }
       if (!far) {
-      const step = Math.max(1, Math.floor(n / 600));
-      // the sampled points in the box frame, rotated once instead of in each of the ~300 calls below
-      const su = [], sv = [];
-      for (let i = 0; i < n; i += step) { const dx = px[i] - cx, dy = py[i] - cy; su.push(dx * cs + dy * sn); sv.push(-dx * sn + dy * cs); }
-      const meanDist = (w2, h2, rr) => { let sm = 0; for (let k = 0; k < su.length; k++) sm += roundRectDist(su[k], sv[k], w2, h2, rr); return sm / su.length; };
-      let r = Math.sqrt(Math.max(0, 4 * hw * hh - M.area) / (4 - Math.PI));
-      r = Math.min(r, hw, hh);
-      let bestFit = { d: Infinity, inset: 0, r };
-      for (let inset = 0; inset <= 0.8 * sc; inset += 0.2 * sc) {
-        const w2 = hw - inset, h2 = hh - inset, rmax = Math.min(w2, h2);
-        let lo = 0, hi = rmax;
-        // the mean distance is unimodal in r: narrow it down by thirds
-        for (let it = 0; it < 28; it++) {
-          const m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
-          if (meanDist(w2, h2, m1) < meanDist(w2, h2, m2)) hi = m2; else lo = m1;
+        const step = Math.max(1, Math.floor(n / 600));
+        // the sampled points in the box frame, rotated once instead of in each of the ~300 calls below
+        const su = [], sv = [];
+        for (let i = 0; i < n; i += step) { const dx = px[i] - cx, dy = py[i] - cy; su.push(dx * cs + dy * sn); sv.push(-dx * sn + dy * cs); }
+        const meanDist = (w2, h2, rr) => { let sm = 0; for (let k = 0; k < su.length; k++) sm += roundRectDist(su[k], sv[k], w2, h2, rr); return sm / su.length; };
+        let r = Math.sqrt(Math.max(0, 4 * hw * hh - M.area) / (4 - Math.PI));
+        r = Math.min(r, hw, hh);
+        let bestFit = { d: Infinity, inset: 0, r };
+        for (let inset = 0; inset <= 0.8 * sc; inset += 0.2 * sc) {
+          const w2 = hw - inset, h2 = hh - inset, rmax = Math.min(w2, h2);
+          let lo = 0, hi = rmax;
+          // the mean distance is unimodal in r: narrow it down by thirds
+          for (let it = 0; it < 28; it++) {
+            const m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
+            if (meanDist(w2, h2, m1) < meanDist(w2, h2, m2)) hi = m2; else lo = m1;
+          }
+          const rr = (lo + hi) / 2, d = meanDist(w2, h2, rr);
+          if (d < bestFit.d) bestFit = { d, inset, r: rr };
         }
-        const rr = (lo + hi) / 2, d = meanDist(w2, h2, rr);
-        if (d < bestFit.d) bestFit = { d, inset, r: rr };
-      }
-      hw -= bestFit.inset; hh -= bestFit.inset; r = bestFit.r;
-      // blur rounds every corner a little: on a blurred picture a small radius is the blur, not the design
-      if (r < ((settings.roundMin || 1.0) + (settings.__roundBlur != null ? settings.__roundBlur : ROUND_BLUR) * (settings.blur || 0)) * sc) r = 0;
-      const e = accept((x, y) => { const dx = x - cx, dy = y - cy; return roundRectDist(dx * cs + dy * sn, -dx * sn + dy * cs, hw, hh, r); });
-      if (e < Infinity) cands.push({ e, path: () => primitivePath(roundRectSegs(hw, hh, r), cx, cy, th, ccw) });
+        hw -= bestFit.inset; hh -= bestFit.inset; r = bestFit.r;
+        // blur rounds every corner a little: on a blurred picture a small radius is the blur, not the design
+        if (r < ((settings.roundMin || 1.0) + (settings.__roundBlur != null ? settings.__roundBlur : ROUND_BLUR) * (settings.blur || 0)) * sc) r = 0;
+        const e = accept((x, y) => { const dx = x - cx, dy = y - cy; return roundRectDist(dx * cs + dy * sn, -dx * sn + dy * cs, hw, hh, r); });
+        if (e < Infinity) cands.push({ e, path: () => primitivePath(roundRectSegs(hw, hh, r), cx, cy, th, ccw) });
       }
     }
     // polygons: triangle .. octagon, for outlines that are convex

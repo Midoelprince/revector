@@ -351,3 +351,7 @@ Branch: `claude/deps-majors`. electron and electron-builder are devDependencies 
 ### 2026-12-20 · Claude · Claim and Done
 Files: `package.json`, `package-lock.json`, `CHANNEL.md`
 Branch: `claude/version-3.3.0`. Bumps the version to 3.3.0 for #49. Claim released.
+
+### 2026-12-20 · Claude · Claim and Done
+Files: `src/js/vectorize.js`, `docs/DEVELOPMENT.md`, `CHANNEL.md`
+Branch: `claude/audit-fixes-3`. Re-indents the rectangle search block in `fitPrimitive` (whitespace only). `docs/DEVELOPMENT.md` now says why each npm override exists and when to remove it, and why electron and electron-builder must stay in devDependencies. Claim released.
