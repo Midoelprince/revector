@@ -347,3 +347,7 @@ Branch: `claude/version-3.2.2`. Bumps the version to 3.2.2 for #46 and #47. Clai
 ### 2026-12-20 · Claude · Claim and Done
 Files: `package.json`, `package-lock.json`, `src/js/vectorize.js`, `CHANNEL.md`
 Branch: `claude/deps-majors`. electron and electron-builder are devDependencies now, so app.asar no longer carries the build tools (33.7 MB to 3.0 MB). npm overrides clear the tar, semver, minimatch and asar advisories; `npm audit --omit=dev` is 0. Shape fitting skips searches that cannot pass: stacked mode on a noisy 256 px picture drops from 2.9 s to 1.8 s, and the SVG is byte-identical on 120 test cases. Build and bench pass. Claim released.
+
+### 2026-12-20 · Claude · Claim and Done
+Files: `package.json`, `package-lock.json`, `CHANNEL.md`
+Branch: `claude/version-3.3.0`. Bumps the version to 3.3.0 for #49. Claim released.
