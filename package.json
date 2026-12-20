@@ -25,9 +25,7 @@
   "devDependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/readex-pro": "^5.3.1",
-    "@fontsource/ibm-plex-sans-arabic": "^5.3.1"
-  },
-  "optionalDependencies": {
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
   },
@@ -78,5 +76,11 @@
         "releaseType": "release"
       }
     ]
+  },
+  "overrides": {
+    "semver@~7.7": "^7.8.6",
+    "tar@^7": "^8.1.10",
+    "minimatch@>=9 <11.0.8": "^11.0.19",
+    "@electron/asar": "^4.3.4"
   }
 }
