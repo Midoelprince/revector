@@ -328,3 +328,7 @@ Branch `claude/audit-fixes`. Fixes from a code audit, one commit per group:
 ### 2026-12-20 · Claude · Claim and Done
 Files: `package.json`, `package-lock.json`, `CHANNEL.md`
 Branch: `claude/version-3.2.1`. Bumps the version to 3.2.1 for the audit fixes (#44). Claim released.
+
+### 2026-12-20 · Claude · Claim and Done
+Files: `src/js/desktop.js`, `CHANNEL.md`
+Branch: `claude/dark-desktop-buttons`. In dark mode the "Show in Folder" button had white text on a light background. Desktop popups now use `--on-inverse` and `--on-accent` instead of a fixed white. Light mode is unchanged. Claim released.
