@@ -73,6 +73,21 @@ The installer (`Revector-Setup-<version>.exe`), the portable app (`Revector-Port
 
 On Linux the packager needs Wine with 32-bit support and a display: `apt install wine32 xvfb`, then `xvfb-run -a npm run dist`.
 
+`electron` and `electron-builder` must stay in `devDependencies`. electron-builder packs `dependencies` and `optionalDependencies` into the app, so anywhere else they ship the whole build toolchain inside `app.asar`.
+
+### npm overrides
+
+`package.json` forces four versions that the current electron-builder 26 and electron-updater 6 still pin to vulnerable ranges. Each one is limited to the range it fixes.
+
+| Override | Why | Remove when |
+|---|---|---|
+| `semver@~7.7` to `^7.8.6` | ReDoS in range parsing. This is the only one that ships, inside electron-updater | electron-updater depends on `semver` 7.8.6 or newer |
+| `tar@^7` to `^8.1.10` | Symlink and memory advisories, all fixed only in tar 8 | app-builder-lib depends on `tar` 8.1.10 or newer |
+| `minimatch@>=9 <11.0.8` to `^11.0.19` | Denial of service and `escape()` advisories | app-builder-lib and @electron/universal depend on `minimatch` 11.0.8 or newer |
+| `@electron/asar` to `^4.3.4` | Brings `glob` 14.0.9 instead of glob 7. asar 4 needs Node 22.12 or newer | app-builder-lib depends on `@electron/asar` 4 |
+
+Check with `npm ls semver tar minimatch @electron/asar --all` after an electron-builder or electron-updater upgrade. Drop an override when the packages ask for a fixed version by themselves, then run `npm run dist` from a clean `npm ci` and check the installer still works.
+
 ## Publish a release
 
 1. In a pull request, bump the version in `package.json` (line 3), `package-lock.json` (lines 3 and 9) and `README.md` if it names the version. The README badge updates by itself. Merge the pull request.
