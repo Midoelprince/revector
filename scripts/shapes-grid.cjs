@@ -24,6 +24,11 @@ for (const rot of rots) {
   cases.push([`ellipse rot${rot}`, ell(0.4, 0.22, rot), ["0l 4c"]]);
 }
 cases.push(["circle", ell(0.38, 0.38, 0), ["0l 4c"]]);
+// must keep curves ("curves": anything with at least one curve): squashed circles, also small in a big picture, flowers, blob, heart
+for (const q of [1.04, 1.055]) for (const r of [0.38, 0.033]) cases.push([`squashed circle q${q} r${r}`, ell(r * q, r, 0.37), ["curves"]]);
+for (const k of [11, 13, 15]) cases.push([`flower${k}`, (u, v) => Math.hypot(u, v) < 0.35 * (1 + 0.15 * Math.cos(k * Math.atan2(v, u))), ["curves"]]);
+cases.push(["blob", (u, v) => { const a = Math.atan2(v, u); return Math.hypot(u, v) < 0.3 * (1 + 0.2 * Math.sin(2 * a) + 0.12 * Math.cos(3 * a + 1)); }, ["curves"]]);
+cases.push(["heart", (u, v) => { const x = u / 0.3, y = -v / 0.3; return (x * x + y * y - 1) ** 3 - x * x * y * y * y < 0; }, ["curves"]]);
 const want = process.argv[4] ? new RegExp(process.argv[4]) : null;
 for (const S of sizes) {
   let ok = 0, tot = 0; const miss = [];
@@ -32,7 +37,7 @@ for (const S of sizes) {
     const res = R.trace(render(S, test), { colors: 2 });
     const lum = (c) => parseInt(c.slice(1, 3), 16) + parseInt(c.slice(3, 5), 16) + parseInt(c.slice(5, 7), 16); const L = res.layers.slice().sort((a, b) => lum(a.color) - lum(b.color))[0];
     let got = "none"; if (L && L.shapes[0]) { const sg = L.shapes[0].contours[0].segs, nl = sg.filter((g) => g.l).length; got = nl + "l " + (sg.length - nl) + "c"; }
-    tot++; if (kinds.includes(got)) ok++; else miss.push(`${name}=${got}`);
+    tot++; if (kinds.includes(got) || (kinds[0] === "curves" && !/ 0c$/.test(got) && got !== "none")) ok++; else miss.push(`${name}=${got}`);
   }
   console.log(`size ${S}: ${ok}/${tot}`); console.log("  miss: " + miss.join(", ")); const by = {}; miss.forEach((m) => { const g = m.split(" ")[0]; by[g] = (by[g] || 0) + 1; }); console.log("  by group: " + JSON.stringify(by));
 }

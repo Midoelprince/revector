@@ -1702,7 +1702,16 @@
         for (let k = 3; k <= 12; k++) {
           const V = fitPolygon(px, py, hull, k, sc);
           if (!V) continue;
-          const e = accept((x, y) => polyDist(V, x, y));
+          let e = accept((x, y) => polyDist(V, x, y));
+          // 9 to 12 sides come close to an ellipse: a slightly squashed circle also fits a 12-gon. A true
+          // polygon fits at most 0.29 of the ellipse's mean error (measured), squashed circles 0.94 or more.
+          if (k >= 9 && e < Infinity) {
+            const tr = M.sxx + M.syy, det = M.sxx * M.syy - M.sxy * M.sxy, disc = Math.sqrt(Math.max(0, tr * tr / 4 - det));
+            const a = 2 * Math.sqrt(tr / 2 + disc), b = 2 * Math.sqrt(Math.max(0, tr / 2 - disc)), th = 0.5 * Math.atan2(2 * M.sxy, M.sxx - M.syy), cs = Math.cos(th), sn = Math.sin(th);
+            let se = 0, sp = 0;
+            for (let i = 0; i < n; i++) { const dx = px[i] - M.cx, dy = py[i] - M.cy; se += ellipseDist(dx * cs + dy * sn, -dx * sn + dy * cs, a, b); sp += polyDist(V, px[i], py[i]); }
+            if (!(sp < 0.6 * se)) e = Infinity;
+          }
           // the fewest corners that fit wins: a triangle is not also a pentagon
           if (e < Infinity) {
             if (Math.sign(polyArea(V)) !== ccw) V.reverse();
