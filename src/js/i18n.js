@@ -354,6 +354,22 @@
   }
   window.t = t;
   window.getLang = function () { return lang; };
+  // Arabic counted nouns change with the number: 2 is a dual with no digit, 3 to 10 take the plural,
+  // 11 to 99 a singular with tanween, 100 and up the plain singular.
+  var COUNT = {
+    "color": { two: "لونان", few: "ألوان", many: "لونًا", other: "لون" },
+    "shape": { two: "شكلان", few: "أشكال", many: "شكلًا", other: "شكل" },
+    "curve segment": { two: "مقطعا منحنى", few: "مقاطع منحنيات", many: "مقطعًا منحنيًا", other: "مقطع منحنى" }
+  };
+  var arPlural = null;
+  try { arPlural = new Intl.PluralRules("ar"); } catch (e) {}
+  window.tCount = function (n, one, many) {
+    var f = lang === "ar" && arPlural && COUNT[one];
+    if (!f) return n + " " + t(n === 1 ? one : many);
+    var c = arPlural.select(n);
+    if (c === "two") return f.two;
+    return n + " " + (c === "few" || c === "zero" ? f.few : c === "many" ? f.many : f.other);
+  };
 
   function swapText(node) {
     var raw = node.nodeValue;
