@@ -2309,6 +2309,9 @@
     order.forEach((l, r) => { rank[l] = r; });
     const out = [];
     let nodes = 0;
+    // An outline that no removed colour touches comes back unchanged in the next layer. Its fit reads
+    // only the outline and the full label map, so it is fitted once and copied (callers may edit fits).
+    const fits = new Map();
     for (let r = 0; r < order.length; r++) {
       say(0.45 + 0.5 * (r / order.length), "Tracing shapes…");
       for (let i = 0; i < n; i++) { const l = labels[i]; const on = l !== TRANSPARENT && rank[l] >= r ? 1 : 0; mask[i] = on; mlab[i] = on; }
@@ -2333,8 +2336,14 @@
         let area = 0;
         for (let i = 0; i < len; i++) { pxs[i] = buf[i] % W; pys[i] = (buf[i] / W) | 0; }
         for (let i = 0; i < len; i++) { const j = (i + 1) % len; area += pxs[i] * pys[j] - pxs[j] * pys[i]; }
-        let f = fitPolyline(pxs, pys, true, (settings.small && Math.abs(area) / 2 < SMALL_AREA * settings.scale * settings.scale) ? settings.small : settings);
-        if (settings.curveRefine) f = settings.curveRefine(f, 0, 0, labelAt);
+        const key = Array.prototype.join.call(buf.subarray(0, len), ",");
+        let f = fits.get(key);
+        if (f) f = structuredClone(f);
+        else {
+          f = fitPolyline(pxs, pys, true, (settings.small && Math.abs(area) / 2 < SMALL_AREA * settings.scale * settings.scale) ? settings.small : settings);
+          if (settings.curveRefine) f = settings.curveRefine(f, 0, 0, labelAt);
+          fits.set(key, structuredClone(f));
+        }
         nodes += f.segs.length;
         let sh = shapes.get(cid);
         if (!sh) { sh = { contours: [], area: 0 }; shapes.set(cid, sh); }
