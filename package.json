@@ -1,6 +1,6 @@
 {
   "name": "revector-site",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "private": true,
   "repository": "https://github.com/Midoelprince/revector",
   "description": "Revector: an image to vector converter that runs on your own computer.",
@@ -81,6 +81,9 @@
     "semver@~7.7": "^7.8.6",
     "tar@^7": "^8.1.10",
     "minimatch@>=9 <11.0.8": "^11.0.19",
-    "@electron/asar": "^4.3.4"
+    "@electron/asar": "^4.3.4",
+    "rimraf@<3": {
+      "glob": "^14.0.6"
+    }
   }
 }

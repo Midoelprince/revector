@@ -60,6 +60,8 @@ To look at one suite by hand:
 2. Serve the site.
 3. Run `__bench`, `__shapeTest` and `__signSuite(Revector)` in the browser console.
 
+Shape recognition at many angles runs in Node, without a browser: `node scripts/shapes-grid.cjs src/js/vectorize.js 120,220,500,900`. It draws stars with 3 to 15 points, regular polygons with 3 to 12 sides, squares, rectangles, rounded rectangles, ellipses and a circle at six angles, plus shapes that must keep their curves (slightly squashed circles, flowers, a blob and a heart), and lists every shape that did not come out as expected. All of them should pass.
+
 To compare against `main`, run `git show main:src/js/vectorize.js > dist/assets/_vec_main.js`. Clean artwork must stay byte-identical to `main` unless the change is meant for it.
 
 ## Build the Windows app
@@ -77,7 +79,7 @@ On Linux the packager needs Wine with 32-bit support and a display: `apt install
 
 ### npm overrides
 
-`package.json` forces four versions that the current electron-builder 26 and electron-updater 6 still pin to vulnerable ranges. Each one is limited to the range it fixes.
+`package.json` forces five versions that the current electron-builder 26 and electron-updater 6 still pin to vulnerable ranges. Each one is limited to the range it fixes.
 
 | Override | Why | Remove when |
 |---|---|---|
@@ -85,8 +87,9 @@ On Linux the packager needs Wine with 32-bit support and a display: `apt install
 | `tar@^7` to `^8.1.10` | Symlink and memory advisories, all fixed only in tar 8 | app-builder-lib depends on `tar` 8.1.10 or newer |
 | `minimatch@>=9 <11.0.8` to `^11.0.19` | Denial of service and `escape()` advisories | app-builder-lib and @electron/universal depend on `minimatch` 11.0.8 or newer |
 | `@electron/asar` to `^4.3.4` | Brings `glob` 14.0.9 instead of glob 7. asar 4 needs Node 22.12 or newer | app-builder-lib depends on `@electron/asar` 4 |
+| `glob` under `rimraf@<3` to `^14.0.6` | glob 7 has the `ignore` bypass advisory (GHSA-c6wh-w8c3-cv3g) and no fixed 7.x. The chain is electron-winstaller, then temp, then rimraf 2.6, used only by the Squirrel target, which this project does not build. glob 14 has no callback API, so rimraf 2 would throw on a temp path that contains glob characters such as `*` or `{`. Plain temp paths only call `hasMagic`, which glob 14 keeps | temp or electron-winstaller stops using rimraf 2 |
 
-Check with `npm ls semver tar minimatch @electron/asar --all` after an electron-builder or electron-updater upgrade. Drop an override when the packages ask for a fixed version by themselves, then run `npm run dist` from a clean `npm ci` and check the installer still works.
+Check with `npm ls semver tar minimatch @electron/asar glob --all` after an electron-builder or electron-updater upgrade. Drop an override when the packages ask for a fixed version by themselves, then run `npm run dist` from a clean `npm ci` and check the installer still works.
 
 ## Publish a release
 

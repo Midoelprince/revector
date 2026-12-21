@@ -355,3 +355,7 @@ Branch: `claude/version-3.3.0`. Bumps the version to 3.3.0 for #49. Claim releas
 ### 2026-12-20 · Claude · Claim and Done
 Files: `src/js/vectorize.js`, `docs/DEVELOPMENT.md`, `CHANNEL.md`
 Branch: `claude/audit-fixes-3`. Re-indents the rectangle search block in `fitPrimitive` (whitespace only). `docs/DEVELOPMENT.md` now says why each npm override exists and when to remove it, and why electron and electron-builder must stay in devDependencies. Claim released.
+
+### 2026-12-21 · Claude · Claim and Done
+Files: `package.json`, `package-lock.json`, `docs/DEVELOPMENT.md`, `src/js/vectorize.js`, `scripts/shapes-grid.cjs`, `CHANNEL.md`
+Branch: `claude/p1-h1`. Clears the last glob 7 advisory (scoped override under rimraf 2), speeds up stacked mode, recognises stars up to 15 points and polygons up to 12 sides, and sets the version to 3.4.0. Claim released.
