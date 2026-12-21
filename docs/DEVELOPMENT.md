@@ -60,6 +60,8 @@ To look at one suite by hand:
 2. Serve the site.
 3. Run `__bench`, `__shapeTest` and `__signSuite(Revector)` in the browser console.
 
+Shape recognition at many angles runs in Node, without a browser: `node scripts/shapes-grid.cjs src/js/vectorize.js 120,220,500,900`. It draws stars with 3 to 15 points, regular polygons with 3 to 12 sides, squares, rectangles, rounded rectangles, ellipses and a circle at six angles, and lists every shape that did not come out with the expected lines and curves. All of them should pass.
+
 To compare against `main`, run `git show main:src/js/vectorize.js > dist/assets/_vec_main.js`. Clean artwork must stay byte-identical to `main` unless the change is meant for it.
 
 ## Build the Windows app

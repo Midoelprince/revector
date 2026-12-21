@@ -1373,7 +1373,7 @@
 
   // ---------------- geometric primitives ----------------
   // A closed outline that matches a circle, an ellipse, a rectangle, a rounded rectangle, a polygon
-  // (triangle to octagon) or a star (3 to 10 points) within a small tolerance is replaced by that
+  // (triangle to 12 sides) or a star (3 to 15 points) within a small tolerance is replaced by that
   // exact shape, at whatever angle or mirroring it was drawn: a round dot becomes a true circle, a
   // square window keeps four straight sides, a star keeps every point sharp.
   const KAPPA = 0.5522847498;
@@ -1529,7 +1529,7 @@
     }
     return V;
   }
-  // A star with n points (3 to 10): the distance from the centre rises and falls n times around the
+  // A star with n points (3 to 15): the distance from the centre rises and falls n times around the
   // outline. The strongest such rhythm gives n and the angle of the first point; the point and valley
   // radii are then tuned to the outline.
   function fitStar(px, py, M, sc, accept) {
@@ -1547,7 +1547,7 @@
     if (filled < BINS * 0.6) return null;
     mean /= filled;
     let best = null;
-    for (let k = 3; k <= 10; k++) {
+    for (let k = 3; k <= 15; k++) {
       let re = 0, im = 0;
       for (let b = 0; b < BINS; b++) { if (!hit[b]) continue; const t = (b + 0.5) / BINS * Math.PI * 2; re += (rb[b] - mean) * Math.cos(k * t); im -= (rb[b] - mean) * Math.sin(k * t); }
       const amp = 2 * Math.hypot(re, im) / filled;
@@ -1574,7 +1574,11 @@
       return V;
     };
     // cap: stop once the mean cannot fall below it (the sum only grows), so the result still compares the same
-    const cost = (V, cap) => { let s = 0; for (let i = 0; i < n; i++) { s += polyDist(V, px[i], py[i]); if (s / n >= cap) return s / n; } return s / n; };
+    // the search runs on a sample of the outline (as the rectangle search does); the check at the end uses every point
+    const step = Math.max(1, Math.floor(n / 600)), sx = [], sy = [];
+    for (let i = 0; i < n; i += step) { sx.push(px[i]); sy.push(py[i]); }
+    const ns = sx.length;
+    const cost = (V, cap) => { let s = 0; for (let i = 0; i < ns; i++) { s += polyDist(V, sx[i], sy[i]); if (s / ns >= cap) return s / ns; } return s / ns; };
     let V = build(phi, R, r), c = cost(V);
     // small coordinate search on angle and both radii
     let stepA = Math.PI / k / 20, stepR = 0.04 * R;
@@ -1591,7 +1595,7 @@
   }
   function fitPrimitive(px, py, settings) {
     const n = px.length, sc = settings.scale || 1;
-    if (n < 8 || n > 6000 * sc) return null;
+    if (n < 8 || n > 20000 * sc) return null;
     const M = polyMoments(px, py);
     if (!M) return null;
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -1690,12 +1694,12 @@
         if (e < Infinity) cands.push({ e, path: () => primitivePath(roundRectSegs(hw, hh, r), cx, cy, th, ccw) });
       }
     }
-    // polygons: triangle .. octagon, for outlines that are convex
+    // polygons: triangle .. 12 sides, for outlines that are convex
     if (settings.polygons !== false) {
       const hull = convexHull(px, py);
       const hullArea = Math.abs(polyArea(hull));
       if (hull.length >= 3 && hullArea > 0 && M.area / hullArea > 0.96) {
-        for (let k = 3; k <= 8; k++) {
+        for (let k = 3; k <= 12; k++) {
           const V = fitPolygon(px, py, hull, k, sc);
           if (!V) continue;
           const e = accept((x, y) => polyDist(V, x, y));
@@ -2387,7 +2391,7 @@
   // A looser fitting tolerance cut more nodes but cost 10% more clearly wrong pixels.
   const BLUR_SPECK = 2, BLUR_SMOOTH = 2;
   // Radius (source px) under which a corner counts as sharp when the 4x rebuild uses anti-aliasing.
-  const ROUND_MIN_COVERAGE = 1.5;
+  const ROUND_MIN_COVERAGE = 1.75;
 
   function createSession(img) {
     const w = img.width, h = img.height, n = w * h;
@@ -2546,7 +2550,8 @@
       settings.__primBlur = opts.__primBlur;
       settings.__roundBlur = opts.__roundBlur;
       // the anti-aliasing coverage on the 4x path rounds a sharp corner by about a pixel: keep it sharp
-      settings.roundMin = recon && subpixel ? ROUND_MIN_COVERAGE : 1.0;
+      // a square tilted by under a degree has one stair step per side, which measured as a 1.6 px radius
+      settings.roundMin = recon && subpixel ? ROUND_MIN_COVERAGE : 1.75;
       settings.small = { roundMin: settings.roundMin, __roundBlur: settings.__roundBlur, __primBlur: settings.__primBlur, blur: settings.blur, lineFirst: settings.lineFirst, err: settings.err * 2, lineErr: settings.lineErr * 2, smooth: settings.smooth + 1, cornerDeg: smallDeg, iconLogoMode: smoothMode, scale: S, shapes: settings.shapes };
       // Adaptive simplification: a border between two colours that barely differ is poorly pinned
       // down by the pixels (noise moves it about), so it gets up to 3x the fitting tolerance.
