@@ -307,7 +307,7 @@
       const transp = layerTransparent();
       const shown = r.layers.reduce((a, l, li) => a + (transp.has(li) ? 0 : l.shapes.filter((_, si) => !st.hidden.has(li + ":" + si)).length), 0);
       const colorsShown = st.cells.filter((c) => !c.transparent).length;
-      const n = (k, one, many) => k + " " + T(k === 1 ? one : many);
+      const n = (k, one, many) => (window.tCount ? window.tCount(k, one, many) : k + " " + T(k === 1 ? one : many));
       statsEl.innerHTML = `${n(colorsShown, "color", "colors")} · ${n(shown, "shape", "shapes")} · ${n(r.stats.nodes, "curve segment", "curve segments")}<br>${st.orig.width} × ${st.orig.height} px${r.width !== st.orig.width ? ` (${T("traced at")} ${r.width} × ${r.height})` : " · " + T("traced at full size")}`;
       applyView();
     }
@@ -737,14 +737,14 @@
     Array.from(colorSel.options).forEach((o) => {
       const b = document.createElement("button");
       b.type = "button"; b.dataset.value = o.value; b.textContent = o.value === "0" ? T("Auto") : o.value;
-      b.setAttribute("aria-label", o.value === "0" ? T("Auto") : `${o.value} ${T("colors")}`);
+      b.setAttribute("aria-label", o.value === "0" ? T("Auto") : (window.tCount ? window.tCount(+o.value, "color", "colors") : `${o.value} ${T("colors")}`));
       b.addEventListener("click", () => { if (colorSel.value === o.value) return; colorSel.value = o.value; colorSel.dispatchEvent(new Event("change")); syncPresets(); });
       presets.appendChild(b);
     });
     function syncPresets() {
       $$("button", presets).forEach((b) => {
         b.textContent = b.dataset.value === "0" ? T("Auto") : b.dataset.value;
-        b.setAttribute("aria-label", b.dataset.value === "0" ? T("Auto") : `${b.dataset.value} ${T("colors")}`);
+        b.setAttribute("aria-label", b.dataset.value === "0" ? T("Auto") : (window.tCount ? window.tCount(+b.dataset.value, "color", "colors") : `${b.dataset.value} ${T("colors")}`));
         b.setAttribute("aria-pressed", b.dataset.value === colorSel.value ? "true" : "false");
       });
     }

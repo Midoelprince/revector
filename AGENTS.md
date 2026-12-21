@@ -21,9 +21,11 @@ Each release goes through a version-bump PR (`package.json` line 3, `package-loc
 
 ## Checks before a PR
 - `npm run build`. It must print `Build check passed: 24 files in dist/.` and `Contrast check passed`. The contrast check (`scripts/contrast.mjs`) reads the `light-dark()` colour pairs in `src/css/site.css` and fails if text or control borders drop below WCAG AA in the light or the dark theme.
-- If you change the engine (`src/js/vectorize.js`): copy `scripts/engine-bench.js`, `scripts/shapes-test.js` and `scripts/sign-test.js` into `dist/assets/`, serve with `node scripts/serve.mjs` (port 4173), then run `__bench`, `__shapeTest` and `__signSuite(Revector)` in the console. Compare against main with `git show main:src/js/vectorize.js > dist/assets/_vec_main.js`.
 - Clean artwork must stay byte-identical to `main` unless the change is meant for it.
-- If you change the engine, also run `npm run bench` after `npm run build`. It must print `PASS`. Paste its table into the PR. Update `scripts/bench-baseline.json` (`npm run bench -- --update`) only when the change is meant to move the numbers. Details are in `docs/DEVELOPMENT.md`.
+- If you change the engine (`src/js/vectorize.js`), run after `npm run build`:
+  - `npm run bench`. It runs the accuracy, shape and sign suites in a headless browser and must print `PASS`. Paste its table into the PR. Update `scripts/bench-baseline.json` (`npm run bench -- --update`) only when the change is meant to move the numbers.
+  - `node scripts/shapes-grid.cjs src/js/vectorize.js 120,220,500,900`. Every shape must pass.
+  - Details, and how to run one suite by hand in the browser, are in `docs/DEVELOPMENT.md`.
 
 ## Do not
 - Commit the Thmanyah or KO Okies fonts. Their licences forbid it. Only IBM Plex Sans Arabic, JetBrains Mono and Readex Pro (all OFL) are allowed.
