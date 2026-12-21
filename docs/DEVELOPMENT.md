@@ -77,7 +77,7 @@ On Linux the packager needs Wine with 32-bit support and a display: `apt install
 
 ### npm overrides
 
-`package.json` forces four versions that the current electron-builder 26 and electron-updater 6 still pin to vulnerable ranges. Each one is limited to the range it fixes.
+`package.json` forces five versions that the current electron-builder 26 and electron-updater 6 still pin to vulnerable ranges. Each one is limited to the range it fixes.
 
 | Override | Why | Remove when |
 |---|---|---|
@@ -85,8 +85,9 @@ On Linux the packager needs Wine with 32-bit support and a display: `apt install
 | `tar@^7` to `^8.1.10` | Symlink and memory advisories, all fixed only in tar 8 | app-builder-lib depends on `tar` 8.1.10 or newer |
 | `minimatch@>=9 <11.0.8` to `^11.0.19` | Denial of service and `escape()` advisories | app-builder-lib and @electron/universal depend on `minimatch` 11.0.8 or newer |
 | `@electron/asar` to `^4.3.4` | Brings `glob` 14.0.9 instead of glob 7. asar 4 needs Node 22.12 or newer | app-builder-lib depends on `@electron/asar` 4 |
+| `glob` under `rimraf@<3` to `^14.0.6` | glob 7 has the `ignore` bypass advisory (GHSA-c6wh-w8c3-cv3g) and no fixed 7.x. The chain is electron-winstaller, then temp, then rimraf 2.6, used only by the Squirrel target, which this project does not build. glob 14 has no callback API, so rimraf 2 would throw on a temp path that contains glob characters such as `*` or `{`. Plain temp paths only call `hasMagic`, which glob 14 keeps | temp or electron-winstaller stops using rimraf 2 |
 
-Check with `npm ls semver tar minimatch @electron/asar --all` after an electron-builder or electron-updater upgrade. Drop an override when the packages ask for a fixed version by themselves, then run `npm run dist` from a clean `npm ci` and check the installer still works.
+Check with `npm ls semver tar minimatch @electron/asar glob --all` after an electron-builder or electron-updater upgrade. Drop an override when the packages ask for a fixed version by themselves, then run `npm run dist` from a clean `npm ci` and check the installer still works.
 
 ## Publish a release
 
