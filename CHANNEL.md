@@ -359,3 +359,7 @@ Branch: `claude/audit-fixes-3`. Re-indents the rectangle search block in `fitPri
 ### 2026-12-21 · Claude · Claim and Done
 Files: `package.json`, `package-lock.json`, `docs/DEVELOPMENT.md`, `src/js/vectorize.js`, `scripts/shapes-grid.cjs`, `CHANNEL.md`
 Branch: `claude/p1-h1`. Clears the last glob 7 advisory (scoped override under rimraf 2), speeds up stacked mode, recognises stars up to 15 points and polygons up to 12 sides, and sets the version to 3.4.0. Claim released.
+
+### 2026-12-21 · Claude · Claim
+Files: `.github/workflows/release.yml`, `AGENTS.md`, `CHANNEL.md`, `docs/CHANNEL-archive.md` (new), `src/js/app.js`, `src/js/i18n.js`, `package.json`, `package-lock.json`
+Branch: `claude/audit-4`. Fourth audit: CI actions to v7, AGENTS.md checks, CHANNEL archive, Arabic counts, version 3.4.1.
