@@ -1856,7 +1856,8 @@
   }
 
   // Fits a run of grid vertices (closed loop or open chain with fixed ends) -> { start, segs }.
-  function fitPolyline(px, py, closed, settings) {
+  // startAt, endAt: where the ends of an open chain were moved to (see placeJunction), if they were.
+  function fitPolyline(px, py, closed, settings, startAt, endAt) {
     const n = px.length;
     const segs = [];
     if (n < 2) return { start: [px[0], py[0]], segs };
@@ -1865,6 +1866,10 @@
       if (prim) return prim;
     }
     const corners = findCorners(px, py, n, closed, settings);
+    // next to a moved end the outline is unreliable: leave it out, unless the chain is too short to spare it
+    const near = closed ? 0 : Math.round(JN_NEAR * settings.scale), trim = n - 1 >= 3 * near;
+    const from = trim && startAt ? near : 0, to = trim && endAt ? n - 1 - near : n - 1;
+    if (!closed) for (let i = 1; i < n - 1; i++) if (i < from || i > to) corners[i] = 0;
     const cidx = [];
     if (!closed) { cidx.push(0); for (let i = 1; i < n - 1; i++) if (corners[i]) cidx.push(i); cidx.push(n - 1); }
     else for (let i = 0; i < n; i++) if (corners[i]) cidx.push(i);
@@ -1874,6 +1879,8 @@
     const cx = new Float64Array(n), cy = new Float64Array(n);
     for (let i = 0; i < n; i++) { cx[i] = px[i]; cy[i] = py[i]; }
     if (settings.refine) for (const i of cidx) if (closed || (i > 0 && i < n - 1)) cornerShift(px, py, n, closed, i, settings.refine, cx, cy);
+    if (!closed && startAt) { cx[0] = startAt[0]; cy[0] = startAt[1]; }
+    if (!closed && endAt) { cx[n - 1] = endAt[0]; cy[n - 1] = endAt[1]; }
     // kept in grid units on purpose: scaling it with the 4x reconstruction measured worse (0.29 vs 0.25 px)
     const dpTol = settings.iconLogoMode ? 0.55 : 0.25;
 
@@ -1907,7 +1914,7 @@
     for (let c = 0; c < count; c++) {
       const a = cidx[c], b = closed ? (c + 1 < cidx.length ? cidx[c + 1] : cidx[0] + n) : cidx[c + 1];
       const mx = [], my = [];
-      runMids(px, py, a, b, n, mx, my, settings.refine);
+      runMids(px, py, closed ? a : Math.max(a, from), closed ? b : Math.min(b, to), n, mx, my, settings.refine);
       sides.push({ a, b, mx, my, line: settings.lineFirst === false ? null : sideLineFit(mx, my, cx[a % n], cy[a % n], cx[b % n], cy[b % n], settings) });
     }
     if (settings.lineFirst !== false) {
@@ -2272,6 +2279,45 @@
   }
 
   // ---------------- 6a. cutouts: shared boundary graph ----------------
+  // Meeting points of three or more regions. The pixels there blend three colours, so on the 4x rebuild the
+  // outline is unreliable for a pixel or two: the point came out misplaced and bent every border that ends
+  // in it. Each border is followed back from its clean part as a straight line, and the point goes where
+  // the lines cross. The clean part starts JN_NEAR source pixels from the point and is up to JN_FAR long;
+  // it must be straight (rms JN_RMS, or JN_RMS_SHORT for the shortest ones). JN_HOLD ties the point weakly to its
+  // old place, which decides when the lines are nearly parallel; it never moves over JN_MOVE pixels.
+  const JN_NEAR = 1.5, JN_FAR = 12, JN_RMS = 0.25, JN_RMS_SHORT = 0.4, JN_HOLD = 0.1, JN_MOVE = 3;
+  function junctionArm(xs, ys, from, dir, sc) {
+    const m = xs.length - 1, a = Math.round(JN_NEAR * sc);
+    for (let far = JN_FAR; far >= 3; far--) {
+      const b = Math.min(m, far * sc);
+      if (b - a < 1.5 * sc) return null;
+      let sx = 0, sy = 0, xx = 0, xy = 0, yy = 0;
+      for (let k = a; k < b; k++) {
+        const i = from + dir * k, x = (xs[i] + xs[i + dir]) / 2, y = (ys[i] + ys[i + dir]) / 2;
+        sx += x; sy += y; xx += x * x; xy += x * y; yy += y * y;
+      }
+      const c = b - a, mx = sx / c, my = sy / c, cxx = xx / c - mx * mx, cxy = xy / c - mx * my, cyy = yy / c - my * my;
+      const th = 0.5 * Math.atan2(2 * cxy, cxx - cyy), ux = Math.cos(th), uy = Math.sin(th);
+      const rms = Math.sqrt(Math.max(0, cxx * uy * uy - 2 * cxy * ux * uy + cyy * ux * ux));
+      if (rms <= (far > 5 ? JN_RMS : JN_RMS_SHORT) * sc) return { mx, my, ux, uy };
+    }
+    return null;
+  }
+  // The new place of the junction at (x0, y0), or null to leave it. maxMove is in outline units.
+  function placeJunction(x0, y0, arms, W, H, maxMove) {
+    if (arms.length < 2) return null;
+    let a = JN_HOLD, b = 0, c = JN_HOLD, p = 0, q = 0;
+    for (const L of arms) {
+      const nx = -L.uy, ny = L.ux, d = nx * (L.mx - x0) + ny * (L.my - y0);
+      a += nx * nx; b += nx * ny; c += ny * ny; p += nx * d; q += ny * d;
+    }
+    // on the picture's frame the point only slides along it
+    const onX = x0 <= 0 || x0 >= W, onY = y0 <= 0 || y0 >= H, det = a * c - b * b;
+    const dx = onX ? 0 : onY ? p / a : (p * c - q * b) / det, dy = onY ? 0 : onX ? q / c : (a * q - b * p) / det;
+    if (Math.hypot(dx, dy) > maxMove) return null;
+    return [Math.max(0, Math.min(W, x0 + dx)), Math.max(0, Math.min(H, y0 + dy))];
+  }
+
   function traceCutouts(labels, w, h, settings, comp, queue, say) {
     const W = w + 1;
     if (!settings.compReady) labelComponents(labels, w, h, comp, queue, null);
@@ -2310,10 +2356,11 @@
       return st;
     };
 
+    // regions of one colour that touch only at a corner: no third colour, nothing to repair
+    const isSaddle = (v) => lab(vx(v) - 1, vy(v) - 1) === lab(vx(v), vy(v)) && lab(vx(v), vy(v) - 1) === lab(vx(v) - 1, vy(v));
+    const all = [], junctions = new Map(), seen = new Set(), moved = new Map();
     walkLoops(ed, w, h, (buf, n, rx, ry) => {
-      loops++;
-      if (loops % 400 === 0) say(null, "Tracing shared borders…");
-      const cell = ry * w + rx, cid = comp[cell];
+      const cell = ry * w + rx;
       let area = 0;
       for (let i = 0; i < n; i++) { const a = buf[i], b = buf[(i + 1) % n]; area += vx(a) * vy(b) - vx(b) * vy(a); }
       // break the loop into chains at junction vertices
@@ -2334,7 +2381,32 @@
           chains.push({ verts, closed: false });
         }
       }
-      const contour = { start: null, segs: [] };
+      all.push({ cell, area, chains });
+      if (settings.scale > 1) for (const { verts: V, closed } of chains) {
+        const m = V.length - 1;
+        if (closed) continue;
+        const key = Math.min(edgeKey(V[0], V[1]), edgeKey(V[m - 1], V[m]));
+        if (seen.has(key)) continue; // the region on the other side walks the same border
+        seen.add(key);
+        const xs = Array.from(V, vx), ys = Array.from(V, vy);
+        for (const [i, dir] of [[0, 1], [m, -1]]) {
+          if (isSaddle(V[i])) continue;
+          let J = junctions.get(V[i]);
+          if (!J) junctions.set(V[i], J = { arms: [], shortest: Infinity });
+          const arm = junctionArm(xs, ys, i, dir, settings.scale);
+          if (arm) J.arms.push(arm);
+          J.shortest = Math.min(J.shortest, m);
+        }
+      }
+    });
+    junctions.forEach((J, v) => {
+      const p = placeJunction(vx(v), vy(v), J.arms, w, h, Math.min(JN_MOVE * settings.scale, J.shortest / 2));
+      if (p) moved.set(v, p);
+    });
+    for (const { cell, area, chains } of all) {
+      loops++;
+      if (loops % 400 === 0) say(null, "Tracing shared borders…");
+      const cid = comp[cell], contour = { start: null, segs: [] };
       for (const ch of chains) {
         const V = ch.verts, m = V.length - 1;
         const e1 = edgeKey(V[0], V[1]), e2 = edgeKey(V[m - 1], V[m]);
@@ -2349,7 +2421,7 @@
           // v2: a loop that is entirely a small shape (one closed chain) gets the smoother fit
           let fitWith = (ch.closed && settings.small && Math.abs(area) / 2 < SMALL_AREA * settings.scale * settings.scale) ? settings.small : settings;
           if (settings.softness) fitWith = softer(fitWith, settings.softness(sidesOf(seq[0], seq[1])));
-          f = (ch.closed && settings.fine && settings.fine(pxs, pys, fitWith)) || fitPolyline(pxs, pys, ch.closed, fitWith);
+          f = (ch.closed && settings.fine && settings.fine(pxs, pys, fitWith)) || fitPolyline(pxs, pys, ch.closed, fitWith, moved.get(seq[0]), moved.get(seq[m]));
           if (settings.curveRefine) { const sd = sidesOf(seq[0], seq[1]); f = settings.curveRefine(f, sd[0], sd[1]); }
           if (ch.closed) f = { start: f.start, segs: f.segs, closed: true };
           fitted.set(key, f);
@@ -2362,7 +2434,7 @@
       let sh = shapes.get(cid);
       if (!sh) { sh = { label: labels[cell], contours: [], area: 0 }; shapes.set(cid, sh); }
       if (area > 0) { sh.contours.unshift(contour); sh.area += area / 2; } else sh.contours.push(contour);
-    });
+    }
     return { shapes, nodes };
   }
 
