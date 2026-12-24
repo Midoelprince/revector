@@ -61,3 +61,11 @@ Branch: `claude/p1-h1`. Clears the last glob 7 advisory (scoped override under r
 ### 2026-12-21 · Claude · Claim
 Files: `.github/workflows/release.yml`, `AGENTS.md`, `CHANNEL.md`, `docs/CHANNEL-archive.md` (new), `src/js/app.js`, `src/js/i18n.js`, `package.json`, `package-lock.json`
 Branch: `claude/audit-4`. Fourth audit: CI actions to v7, AGENTS.md checks, CHANNEL archive, Arabic counts, version 3.4.1.
+
+### 2026-12-21 · Claude · Done
+Files: as claimed above
+Branch: `claude/audit-4`. Merged as #53 and released as 3.4.1. Claim released.
+
+### 2026-12-24 · Claude · Claim
+Files: `src/js/vectorize.js`, `src/js/app.js`, `src/js/worker.js`, `src/pages/index.html`, `scripts/`, `docs/DEVELOPMENT.md`, `package.json`, `package-lock.json`, `CHANNEL.md`
+Branch: `claude/engine-3.5`. Engine work for 3.5.0: speed, accuracy, default settings, then a full code audit.

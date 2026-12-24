@@ -63,6 +63,8 @@
     }
     return best;
   }
+  // the picture as one 32-bit word per pixel, to compare whole colours at once
+  function pixelWords(d) { return d.byteOffset % 4 ? new Uint32Array(d.slice().buffer) : new Uint32Array(d.buffer, d.byteOffset, d.length >> 2); }
   function hex(c) { return "#" + c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join(""); }
 
   // ---------------- 0. hard binarization (thresholding) before tracing ----------------
@@ -303,21 +305,37 @@
   }
 
   function bilateralFilter(src, w, h, radius, sigmaS, sigmaR) {
-    const out = new Uint8ClampedArray(src);
-    const taps = [];
-    for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) taps.push(dx, dy, Math.exp(-(dx * dx + dy * dy) / (2 * sigmaS * sigmaS)));
-    const range = new Float32Array((3 * 255 * 255 >> 4) + 1);
+    const out = new Uint8ClampedArray(src), px = pixelWords(src);
+    const taps = [], offs = [];
+    for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) { taps.push(dx, dy, Math.exp(-(dx * dx + dy * dy) / (2 * sigmaS * sigmaS))); offs.push((dy * w + dx) * 4); }
+    const range = new Float32Array((3 * 255 * 255 >> 4) + 1), T = offs.length, size = 2 * radius + 1;
     for (let i = 0; i < range.length; i++) range[i] = Math.exp(-(i << 4) / (2 * sigmaR * sigmaR));
+    // tall[x]: how many rows in a row, ending at this one, have the same colour over the whole window
+    // width around x. When it reaches the window height the pixel keeps its colour.
+    const tall = new Int32Array(w);
+    const flat = new Uint8Array(w * h);
     for (let y = 0; y < h; y++) {
+      let run = 0;
       for (let x = 0; x < w; x++) {
-        const c = (y * w + x) * 4;
-        if (src[c + 3] < 128) continue;
-        const r0 = src[c], g0 = src[c + 1], b0 = src[c + 2];
+        const i = y * w + x;
+        run = x && px[i] === px[i - 1] ? run + 1 : 1;
+        if (x < 2 * radius) continue;
+        const c = x - radius;
+        tall[c] = run < size ? 0 : y && px[i - radius] === px[i - radius - w] ? tall[c] + 1 : 1;
+        if (tall[c] >= size) flat[(y - radius) * w + c] = 1;
+      }
+    }
+    for (let y = 0; y < h; y++) {
+      const midY = y >= radius && y < h - radius;
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x, c = i * 4;
+        if (flat[i] || src[c + 3] < 128) continue;
+        const r0 = src[c], g0 = src[c + 1], b0 = src[c + 2], inside = midY && x >= radius && x < w - radius;
         let sr = 0, sg = 0, sb = 0, sw = 0;
-        for (let t = 0; t < taps.length; t += 3) {
-          const nx = x + taps[t], ny = y + taps[t + 1];
-          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-          const p = (ny * w + nx) * 4;
+        for (let k = 0; k < T; k++) {
+          const t = k * 3;
+          if (!inside) { const nx = x + taps[t], ny = y + taps[t + 1]; if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue; }
+          const p = c + offs[k];
           if (src[p + 3] < 128) continue;
           const dr = src[p] - r0, dg = src[p + 1] - g0, db = src[p + 2] - b0;
           const wt = taps[t + 2] * range[(dr * dr + dg * dg + db * db) >> 4];
@@ -329,31 +347,32 @@
     return out;
   }
 
-  // Squared Euclidean distance transform (Felzenszwalb & Huttenlocher), in place on f (0 = feature).
-  const EDT_INF = 1e20;
-  function edt1d(f, n, d, v, z) {
-    let k = 0; v[0] = 0; z[0] = -EDT_INF; z[1] = EDT_INF;
-    for (let q = 1; q < n; q++) {
-      let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
-      while (s <= z[k]) { k--; s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
-      k++; v[k] = q; z[k] = s; z[k + 1] = EDT_INF;
-    }
-    k = 0;
-    for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; d[q] = (q - v[k]) * (q - v[k]) + f[v[k]]; }
-  }
-  function edt2d(f, w, h) {
-    const m = Math.max(w, h), line = new Float64Array(m), d = new Float64Array(m), v = new Int32Array(m), z = new Float64Array(m + 1);
+  // Squared distance from every cell to the nearest cell of the other kind (on / off), exact up to
+  // SDF_REACH cells and capped there: colorSdf clamps everything farther away anyway.
+  const SDF_REACH = 4;
+  function nearDist2(on, w, h) {
+    const R = SDF_REACH, n = w * h, up = new Uint8Array(n), out = new Uint8Array(n).fill(R * R);
+    // vertical distance to the other kind within the column, up to R
     for (let x = 0; x < w; x++) {
-      for (let y = 0; y < h; y++) line[y] = f[y * w + x];
-      edt1d(line, h, d, v, z);
-      for (let y = 0; y < h; y++) f[y * w + x] = d[y];
+      let d = R;
+      for (let y = 0, i = x; y < h; y++, i += w) { d = y && on[i] !== on[i - w] ? 1 : Math.min(R, d + (y ? 1 : 0)); up[i] = d; }
+      d = R;
+      for (let y = h - 1, i = (h - 1) * w + x; y >= 0; y--, i -= w) { d = y < h - 1 && on[i] !== on[i + w] ? 1 : Math.min(R, d + (y < h - 1 ? 1 : 0)); if (d < up[i]) up[i] = d; }
     }
     for (let y = 0; y < h; y++) {
       const o = y * w;
-      for (let x = 0; x < w; x++) line[x] = f[o + x];
-      edt1d(line, w, d, v, z);
-      for (let x = 0; x < w; x++) f[o + x] = d[x];
+      for (let x = 0; x < w; x++) {
+        const i = o + x, k = on[i];
+        let best = up[i] * up[i];
+        // a column whose own cell is of the other kind is at distance 0 vertically
+        for (let dx = 1; dx < R && dx * dx < best; dx++) {
+          if (x >= dx) { const g = on[i - dx] !== k ? 0 : up[i - dx], v = dx * dx + g * g; if (v < best) best = v; }
+          if (x + dx < w) { const g = on[i + dx] !== k ? 0 : up[i + dx], v = dx * dx + g * g; if (v < best) best = v; }
+        }
+        out[i] = best;
+      }
     }
+    return out;
   }
 
   // Signed distance (in source pixels, + inside) of one color within a padded box, Gaussian-smoothed,
@@ -367,16 +386,13 @@
   // the sub-pixel position the anti-aliasing shows.
   function colorSdf(labels, w, h, lab, box, cov) {
     const [x0, y0, x1, y1] = box, bw = x1 - x0, bh = y1 - y0, m = bw * bh;
-    const fin = new Float64Array(m), fout = new Float64Array(m);
-    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
-      const on = labels[(y + y0) * w + x + x0] === lab, i = y * bw + x;
-      fin[i] = on ? EDT_INF : 0; fout[i] = on ? 0 : EDT_INF;
-    }
-    edt2d(fin, bw, bh); edt2d(fout, bw, bh);
+    const on = new Uint8Array(m);
+    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) if (labels[(y + y0) * w + x + x0] === lab) on[y * bw + x] = 1;
+    const D = nearDist2(on, bw, bh);
     const s = new Float32Array(m);
     for (let i = 0; i < m; i++) {
-      let v = fout[i] === 0 ? Math.sqrt(fin[i]) - 0.5 : 0.5 - Math.sqrt(fout[i]);
-      if (cov && (fin[i] === 1 || fout[i] === 1)) {
+      let v = on[i] ? Math.sqrt(D[i]) - 0.5 : 0.5 - Math.sqrt(D[i]);
+      if (D[i] === 1 && cov) {
         const c = cov((((i / bw) | 0) + y0) * w + (i % bw) + x0, lab);
         if (c >= 0) v = c - 0.5;
       }
@@ -387,16 +403,19 @@
     for (let t = -rad; t <= rad; t++) { const g = Math.exp(-t * t / (2 * SDF_SIGMA * SDF_SIGMA)); k.push(g); ks += g; }
     for (let t = 0; t < k.length; t++) k[t] /= ks;
     const tmp = new Float32Array(m), sm = new Float32Array(m);
+    // the field is only read next to a border, so cells far from one skip the smoothing
     for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+      if (D[y * bw + x] >= SDF_REACH * SDF_REACH) continue;
       let a = 0;
       for (let t = -rad; t <= rad; t++) { const xx = Math.min(bw - 1, Math.max(0, x + t)); a += s[y * bw + xx] * k[t + rad]; }
       tmp[y * bw + x] = a;
     }
     for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+      if (D[y * bw + x] > 4) { sm[y * bw + x] = on[y * bw + x] ? SDF_CLAMP : -SDF_CLAMP; continue; }
       let a = 0;
       for (let t = -rad; t <= rad; t++) { const yy = Math.min(bh - 1, Math.max(0, y + t)); a += tmp[yy * bw + x] * k[t + rad]; }
       const i = y * bw + x;
-      sm[i] = fout[i] === 0 ? Math.max(a, SDF_EPS) : Math.min(a, -SDF_EPS);
+      sm[i] = on[i] ? Math.max(a, SDF_EPS) : Math.min(a, -SDF_EPS);
     }
     return sm;
   }
@@ -417,26 +436,41 @@
       const box = [Math.max(0, b[0] - pad), Math.max(0, b[1] - pad), Math.min(w, b[2] + pad + 1), Math.min(h, b[3] + pad + 1)];
       fields.set(l, { box, s: colorSdf(labels, w, h, l, box, cov) });
     });
-    const at = (l, x, y) => {
-      const F = fields.get(l), [x0, y0, x1, y1] = F.box;
-      if (x < x0 || y < y0 || x >= x1 || y >= y1) return -SDF_CLAMP;
-      return F.s[(y - y0) * (x1 - x0) + x - x0];
+    const at = (F, x, y) => {
+      const b = F.box;
+      if (x < b[0] || y < b[1] || x >= b[2] || y >= b[3]) return -SDF_CLAMP;
+      return F.s[(y - b[1]) * (b[2] - b[0]) + x - b[0]];
     };
-    const cand = [0, 0, 0, 0];
+    const cand = [0, 0, 0, 0], colA = new Int32Array(W), colB = new Int32Array(W), colF = new Float64Array(W);
+    for (let X = 0; X < W; X++) { const u = (X + 0.5) / S - 0.5; colA[X] = Math.max(0, Math.floor(u)); colB[X] = Math.min(w - 1, Math.floor(u) + 1); colF[X] = u < 0 ? 0 : Math.min(1, u - Math.floor(u)); }
+    // output rows between the same two source rows share their plain stretches, listed once in spans as
+    // start, end, label (label -1: a border passes here, decided pixel by pixel)
+    const spans = [];
+    let spanA = -1, spanB = -1;
     for (let Y = 0; Y < H; Y++) {
-      const v = (Y + 0.5) / S - 0.5, yA = Math.max(0, Math.floor(v)), yB = Math.min(h - 1, Math.floor(v) + 1), fy = v < 0 ? 0 : Math.min(1, v - Math.floor(v));
-      for (let X = 0; X < W; X++) {
-        const u = (X + 0.5) / S - 0.5, xA = Math.max(0, Math.floor(u)), xB = Math.min(w - 1, Math.floor(u) + 1), fx = u < 0 ? 0 : Math.min(1, u - Math.floor(u));
-        const l00 = labels[yA * w + xA], l10 = labels[yA * w + xB], l01 = labels[yB * w + xA], l11 = labels[yB * w + xB];
-        if (l00 === l10 && l00 === l01 && l00 === l11) { out[Y * W + X] = l00; continue; }
+      const o = Y * W, v = (Y + 0.5) / S - 0.5, yA = Math.max(0, Math.floor(v)), yB = Math.min(h - 1, Math.floor(v) + 1), fy = v < 0 ? 0 : Math.min(1, v - Math.floor(v));
+      const rA = yA * w, rB = yB * w;
+      if (yA !== spanA || yB !== spanB) {
+        spanA = yA; spanB = yB; spans.length = 0;
+        for (let X = 0; X < W;) {
+          const s = X, xA = colA[X], xB = colB[X], l = labels[rA + xA];
+          while (X < W && colA[X] === xA && colB[X] === xB) X++;
+          const plain = l === labels[rA + xB] && l === labels[rB + xA] && l === labels[rB + xB] ? l : -1, k = spans.length;
+          if (k && spans[k - 1] === plain) spans[k - 2] = X; else spans.push(s, X, plain);
+        }
+      }
+      for (let q = 0; q < spans.length; q += 3) if (spans[q + 2] >= 0) out.fill(spans[q + 2], o + spans[q], o + spans[q + 1]);
+      else for (let X = spans[q]; X < spans[q + 1]; X++) {
+        const xA = colA[X], xB = colB[X], fx = colF[X];
+        const l00 = labels[rA + xA], l10 = labels[rA + xB], l01 = labels[rB + xA], l11 = labels[rB + xB];
         cand[0] = l00; let nc = 1;
         if (l10 !== l00) cand[nc++] = l10;
         if (l01 !== l00 && l01 !== l10) cand[nc++] = l01;
         if (l11 !== l00 && l11 !== l10 && l11 !== l01) cand[nc++] = l11;
         let best = l00, bv = -Infinity;
         for (let i = 0; i < nc; i++) {
-          const l = cand[i];
-          const val = (at(l, xA, yA) * (1 - fx) + at(l, xB, yA) * fx) * (1 - fy) + (at(l, xA, yB) * (1 - fx) + at(l, xB, yB) * fx) * fy;
+          const l = cand[i], F = fields.get(l);
+          const val = (at(F, xA, yA) * (1 - fx) + at(F, xB, yA) * fx) * (1 - fy) + (at(F, xA, yB) * (1 - fx) + at(F, xB, yB) * fx) * fy;
           if (val > bv) { bv = val; best = l; }
         }
         out[Y * W + X] = best;
@@ -456,20 +490,24 @@
 
   // ---------------- 1. edge-preserving smoothing ----------------
   function snnFilter(src, w, h) {
-    const out = new Uint8ClampedArray(src.length);
-    out.set(src);
+    const out = new Uint8ClampedArray(src);
     if (w < 3 || h < 3) return out;
-    const W4 = w * 4;
-    const d = (p, q) => Math.abs(src[p] - src[q]) + Math.abs(src[p + 1] - src[q + 1]) + Math.abs(src[p + 2] - src[q + 2]);
+    const px = pixelWords(src), offs = [-w * 4, w * 4, -4, 4, -w * 4 - 4, w * 4 + 4, -w * 4 + 4, w * 4 - 4];
     for (let y = 1; y < h - 1; y++) {
       for (let x = 1; x < w - 1; x++) {
-        const c = (y * w + x) * 4;
+        const i = y * w + x, v = px[i];
+        // inside flat paint the mean is the pixel's own colour
+        if (px[i - 1] === v && px[i + 1] === v && px[i - w] === v && px[i + w] === v &&
+          px[i - w - 1] === v && px[i - w + 1] === v && px[i + w - 1] === v && px[i + w + 1] === v) continue;
+        const c = i * 4;
         if (src[c + 3] < 128) continue;
-        const pairs = [c - W4, c + W4, c - 4, c + 4, c - W4 - 4, c + W4 + 4, c - W4 + 4, c + W4 - 4];
-        let r = src[c], g = src[c + 1], b = src[c + 2];
+        const r0 = src[c], g0 = src[c + 1], b0 = src[c + 2];
+        let r = r0, g = g0, b = b0;
         for (let k = 0; k < 8; k += 2) {
-          const p = pairs[k], q = pairs[k + 1];
-          const pick = d(c, p) <= d(c, q) ? p : q;
+          const p = c + offs[k], q = c + offs[k + 1];
+          const dp = Math.abs(r0 - src[p]) + Math.abs(g0 - src[p + 1]) + Math.abs(b0 - src[p + 2]);
+          const dq = Math.abs(r0 - src[q]) + Math.abs(g0 - src[q + 1]) + Math.abs(b0 - src[q + 2]);
+          const pick = dp <= dq ? p : q;
           r += src[pick]; g += src[pick + 1]; b += src[pick + 2];
         }
         out[c] = r / 5; out[c + 1] = g / 5; out[c + 2] = b / 5;
@@ -490,11 +528,16 @@
   function buildBins(data, n) {
     const count = new Uint32Array(32768), sr = new Float64Array(32768), sg = new Float64Array(32768), sb = new Float64Array(32768), sq = new Float64Array(32768);
     let opaque = 0;
-    for (let i = 0, p = 0; i < n; i++, p += 4) {
+    const px = pixelWords(data);
+    for (let i = 0; i < n;) {
+      // whole runs of one colour at a time
+      const s = i, v = px[i++];
+      while (i < n && px[i] === v) i++;
+      const p = s * 4, m = i - s;
       if (data[p + 3] < 128) continue;
       const r = data[p], g = data[p + 1], b = data[p + 2];
       const k = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
-      count[k]++; sr[k] += r; sg[k] += g; sb[k] += b; sq[k] += r * r + g * g + b * b; opaque++;
+      count[k] += m; sr[k] += r * m; sg[k] += g * m; sb[k] += b * m; sq[k] += (r * r + g * g + b * b) * m; opaque += m;
     }
     const keys = [], cols = [], wts = [], peak = [], flat = [];
     for (let k = 0; k < 32768; k++) {
@@ -624,9 +667,10 @@
   const BLEND_INTERIOR = 0.12, BLEND_OFF = 14 * 14 * 0.6, BLEND_EARLY_BLUR = 0.5;
   function blendCenters(labels, w, h, centers, solid) {
     const K = centers.length, cnt = new Float64Array(K), inner = new Float64Array(K);
+    if (solid.every(Boolean)) return new Set();
     for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
       const i = y * w + x, l = labels[i];
-      if (l >= K) continue;
+      if (l >= K || solid[l]) continue;
       cnt[l]++;
       if (labels[i - 2] === l && labels[i + 2] === l && labels[i - 2 * w] === l && labels[i + 2 * w] === l &&
         labels[i - 1 - w] === l && labels[i + 1 - w] === l && labels[i - 1 + w] === l && labels[i + 1 + w] === l) inner[l]++;
@@ -687,6 +731,8 @@
       }
       between.push(row);
     }
+    const isBlend = between.map((row) => row.some((t) => t >= 0));
+    if (!isBlend.some(Boolean)) return;
     const cnt = new Int32Array(256), seen = [];
     let src = labels, dst = new Uint8Array(n);
     for (let pass = 0; pass < passes; pass++) {
@@ -695,7 +741,7 @@
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           const i = y * w + x, l = src[i];
-          if (l === TRANSPARENT) continue;
+          if (l === TRANSPARENT || !isBlend[l]) continue;
           // fast path: pixels deep inside a region
           if (x > 0 && x < w - 1 && y > 0 && y < h - 1 && src[i - 1] === l && src[i + 1] === l && src[i - w] === l && src[i + w] === l
             && src[i - w - 1] === l && src[i - w + 1] === l && src[i + w - 1] === l && src[i + w + 1] === l) continue;
@@ -835,6 +881,8 @@
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const i = y * w + x, l = src[i];
         if (l === TRANSPARENT || l === OUTSIDE) continue;
+        // three direct neighbours of its own colour: it stays (most pixels end here)
+        if ((x > 0 && src[i - 1] === l ? 1 : 0) + (x < w - 1 && src[i + 1] === l ? 1 : 0) + (y > 0 && src[i - w] === l ? 1 : 0) + (y < h - 1 && src[i + w] === l ? 1 : 0) > 2) continue;
         seen.length = 0;
         let same = 0;
         for (let dy = -1; dy <= 1; dy++) {
@@ -866,32 +914,36 @@
   }
 
   // ---------------- 5. speck removal ----------------
+  // Returns true when comp then holds the numbered regions of the final labels, as labelComponents gives them.
   function removeSpecks(labels, w, h, minArea, comp, queue) {
-    if (minArea <= 1) return;
+    if (minArea <= 1) return false;
     const n = w * h;
     for (let pass = 0; pass < 2; pass++) {
       comp.fill(-1);
       let id = 0, merged = 0;
       for (let s = 0; s < n; s++) {
         if (comp[s] !== -1) continue;
-        const lab = labels[s];
-        let head = 0, tail = 0;
-        queue[tail++] = s; comp[s] = id;
-        while (head < tail) {
-          const p = queue[head++], x = p % w;
-          if (x > 0 && comp[p - 1] === -1 && labels[p - 1] === lab) { comp[p - 1] = id; queue[tail++] = p - 1; }
-          if (x < w - 1 && comp[p + 1] === -1 && labels[p + 1] === lab) { comp[p + 1] = id; queue[tail++] = p + 1; }
-          if (p >= w && comp[p - w] === -1 && labels[p - w] === lab) { comp[p - w] = id; queue[tail++] = p - w; }
-          if (p < n - w && comp[p + w] === -1 && labels[p + w] === lab) { comp[p + w] = id; queue[tail++] = p + w; }
-        }
-        if (tail < minArea) {
+        const size = floodRuns(labels, w, h, comp, queue, s, id);
+        if (size < minArea) {
+          // a speck: list its pixels (nearest first) and count the colours along its border
+          const lab = labels[s];
+          let head = 0, tail = 0;
+          queue[tail++] = s; comp[s] = -2;
+          while (head < tail) {
+            const p = queue[head++], x = p % w;
+            if (x > 0 && comp[p - 1] === id) { comp[p - 1] = -2; queue[tail++] = p - 1; }
+            if (x < w - 1 && comp[p + 1] === id) { comp[p + 1] = -2; queue[tail++] = p + 1; }
+            if (p >= w && comp[p - w] === id) { comp[p - w] = -2; queue[tail++] = p - w; }
+            if (p < n - w && comp[p + w] === id) { comp[p + w] = -2; queue[tail++] = p + w; }
+          }
           const votes = new Map();
+          const vote = (q) => { const l = labels[q]; if (l !== lab) votes.set(l, (votes.get(l) || 0) + 1); };
           for (let m = 0; m < tail; m++) {
             const p = queue[m], x = p % w;
-            if (x > 0 && labels[p - 1] !== lab) votes.set(labels[p - 1], (votes.get(labels[p - 1]) || 0) + 1);
-            if (x < w - 1 && labels[p + 1] !== lab) votes.set(labels[p + 1], (votes.get(labels[p + 1]) || 0) + 1);
-            if (p >= w && labels[p - w] !== lab) votes.set(labels[p - w], (votes.get(labels[p - w]) || 0) + 1);
-            if (p < n - w && labels[p + w] !== lab) votes.set(labels[p + w], (votes.get(labels[p + w]) || 0) + 1);
+            if (x > 0) vote(p - 1);
+            if (x < w - 1) vote(p + 1);
+            if (p >= w) vote(p - w);
+            if (p < n - w) vote(p + w);
           }
           let best = -1, bv = 0;
           votes.forEach((v, k) => { if (v > bv) { bv = v; best = k; } });
@@ -899,8 +951,34 @@
         }
         id++;
       }
-      if (!merged) break;
+      if (!merged) return true;
     }
+    return false;
+  }
+  // Gives id to the 4-connected region of one label that holds pixel s, whole pixel runs at a time,
+  // and returns its size. Pixels whose comp is not -1 are left alone. stack: scratch, one slot per run.
+  function floodRuns(labels, w, h, comp, stack, s, id) {
+    const lab = labels[s];
+    let size = 0, top = 0;
+    const open = (p) => {
+      const row = p - p % w, end = row + w;
+      let a = p, b = p + 1;
+      while (a > row && comp[a - 1] === -1 && labels[a - 1] === lab) a--;
+      while (b < end && comp[b] === -1 && labels[b] === lab) b++;
+      comp.fill(id, a, b);
+      stack[top++] = a;
+      size += b - a;
+      return b;
+    };
+    open(s);
+    while (top) {
+      const a = stack[--top], end = a - a % w + w;
+      let b = a + 1;
+      while (b < end && comp[b] === id) b++;
+      if (a >= w) for (let q = a - w; q < b - w; q++) if (labels[q] === lab && comp[q] === -1) q = open(q);
+      if (b <= (h - 1) * w) for (let q = a + w; q < b + w; q++) if (labels[q] === lab && comp[q] === -1) q = open(q);
+    }
+    return size;
   }
 
   function labelComponents(labels, w, h, comp, queue, onlyMask) {
@@ -909,17 +987,7 @@
     let id = 0;
     for (let s = 0; s < n; s++) {
       if (comp[s] !== -1 || (onlyMask && !onlyMask[s])) continue;
-      const lab = labels[s];
-      let head = 0, tail = 0;
-      queue[tail++] = s; comp[s] = id;
-      while (head < tail) {
-        const p = queue[head++], x = p % w;
-        if (x > 0 && comp[p - 1] === -1 && labels[p - 1] === lab) { comp[p - 1] = id; queue[tail++] = p - 1; }
-        if (x < w - 1 && comp[p + 1] === -1 && labels[p + 1] === lab) { comp[p + 1] = id; queue[tail++] = p + 1; }
-        if (p >= w && comp[p - w] === -1 && labels[p - w] === lab) { comp[p - w] = id; queue[tail++] = p - w; }
-        if (p < n - w && comp[p + w] === -1 && labels[p + w] === lab) { comp[p + w] = id; queue[tail++] = p + w; }
-      }
-      id++;
+      floodRuns(labels, w, h, comp, queue, s, id++);
     }
     return id;
   }
@@ -929,15 +997,16 @@
   // Directed unit edges with the region on the right. Bits per grid vertex: 1 right, 2 down, 4 left, 8 up.
   function buildEdges(labels, w, h) {
     const W = w + 1, ed = new Uint8Array(W * (h + 1));
-    for (let y = 0; y < h; y++) {
-      const row = y * w;
-      for (let x = 0; x < w; x++) {
-        const i = row + x, L = labels[i];
-        if (y === 0 || labels[i - w] !== L) ed[y * W + x] |= 1;
-        if (x === w - 1 || labels[i + 1] !== L) ed[y * W + x + 1] |= 2;
-        if (y === h - 1 || labels[i + w] !== L) ed[(y + 1) * W + x + 1] |= 4;
-        if (x === 0 || labels[i - 1] !== L) ed[(y + 1) * W + x] |= 8;
+    // each side between two cells is visited once and gives one edge to each of them
+    for (let y = 0; y <= h; y++) {
+      const row = y * w, v = y * W, rim = y === 0 || y === h;
+      for (let x = 0; x < w; x++) if (rim || labels[row + x - w] !== labels[row + x]) {
+        if (y < h) ed[v + x] |= 1;
+        if (y > 0) ed[v + x + 1] |= 4;
       }
+      if (y === h) break;
+      ed[v + W] |= 8; ed[v + w] |= 2;
+      for (let x = 1; x < w; x++) if (labels[row + x - 1] !== labels[row + x]) { ed[v + x] |= 2; ed[v + W + x] |= 8; }
     }
     return ed;
   }
@@ -2129,7 +2198,7 @@
   // ---------------- 6a. cutouts: shared boundary graph ----------------
   function traceCutouts(labels, w, h, settings, comp, queue, say) {
     const W = w + 1;
-    labelComponents(labels, w, h, comp, queue, null);
+    if (!settings.compReady) labelComponents(labels, w, h, comp, queue, null);
     const ed = buildEdges(labels, w, h);
     const lab = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? OUTSIDE : labels[y * w + x];
     const isJunction = (v) => {
@@ -2247,13 +2316,28 @@
       const p = (((y / S) | 0) * sw + ((x / S) | 0)) * 4;
       return data[p + 3] < 128 ? -1 : p;
     };
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const p = inner(x, y);
-      if (p < 0) continue;
-      const c = comp[y * w + x];
-      const X = x + 0.5, Y = y + 0.5, o = c * 18;
-      A[o]++; A[o + 1] += X; A[o + 2] += Y; A[o + 3] += X * X; A[o + 4] += X * Y; A[o + 5] += Y * Y;
-      for (let ch = 0; ch < 3; ch++) { const v = data[p + ch], q = o + 6 + ch * 4; A[q] += v; A[q + 1] += X * v; A[q + 2] += Y * v; A[q + 3] += v * v; }
+    // Sums over the inner pixels, whole runs of one region and one colour at a time. Every term is a
+    // multiple of 1/4 far below 2^53, so the closed forms give the same sums as pixel by pixel.
+    const words = pixelWords(data), sq = (k) => k * (2 * k - 1) * (2 * k + 1) / 12; // sum of (x + 0.5)^2 for x < k
+    for (let y = d; y < h - d; y++) {
+      const row = y * w, srow = ((y / S) | 0) * sw, Y = y + 0.5;
+      for (let x = d; x < w - d;) {
+        const i = row + x, l = labels[i], c = comp[i];
+        let e = x;
+        const col = words[srow + ((x / S) | 0)];
+        while (e < w - d) {
+          const j = row + e;
+          if (labels[j] !== l || labels[j - d] !== l || labels[j + d] !== l || labels[j - d * w] !== l || labels[j + d * w] !== l || comp[j] !== c || words[srow + ((e / S) | 0)] !== col) break;
+          e++;
+        }
+        if (e === x) { x++; continue; }
+        const a = x, m = e - a, p = (srow + ((a / S) | 0)) * 4;
+        x = e;
+        if (l === TRANSPARENT || c < 0 || c > maxId || data[p + 3] < 128) continue;
+        const o = c * 18, X1 = (e * e - a * a) / 2;
+        A[o] += m; A[o + 1] += X1; A[o + 2] += Y * m; A[o + 3] += sq(e) - sq(a); A[o + 4] += X1 * Y; A[o + 5] += Y * Y * m;
+        for (let ch = 0; ch < 3; ch++) { const v = data[p + ch], q = o + 6 + ch * 4; A[q] += v * m; A[q + 1] += X1 * v; A[q + 2] += Y * v * m; A[q + 3] += v * v * m; }
+      }
     }
     const cand = new Map();
     shapes.forEach((sh, cid) => {
@@ -2430,17 +2514,19 @@
         bins = buildBins(filtered, n);
         centers = opts.colors > 0 ? fixedPalette(bins, opts.colors) : autoPalette(bins);
       }
-      const labels = new Uint8Array(n);
+      const labels = new Uint8Array(n), words = pixelWords(filtered);
       const assign = () => {
         const lut = new Int16Array(32768).fill(-1);
         // a bin takes the colour nearest its mean, not nearest its corner + 4: with close flat colours the rounded value moved a big area to the wrong one
         if (bins && flatOk) bins.keys.forEach((k, i) => { lut[k] = nearest(bins.cols[i], centers); });
-        for (let i = 0, p = 0; i < n; i++, p += 4) {
-          if (srcData[p + 3] < 128) { labels[i] = TRANSPARENT; continue; }
+        for (let i = 0; i < n;) {
+          const s = i, v = words[i++], p = s * 4;
+          while (i < n && words[i] === v) i++;
+          if (filtered[p + 3] < 128) { labels.fill(TRANSPARENT, s, i); continue; }
           const k = ((filtered[p] >> 3) << 10) | ((filtered[p + 1] >> 3) << 5) | (filtered[p + 2] >> 3);
           let l = lut[k];
           if (l < 0) { l = nearest([(filtered[p] & 248) + 4, (filtered[p + 1] & 248) + 4, (filtered[p + 2] & 248) + 4], centers); lut[k] = l; }
-          labels[i] = l;
+          labels.fill(l, s, i);
         }
       };
       assign();
@@ -2495,19 +2581,15 @@
       const transparent = new Set(opts.transparent || []);
       const stacked = opts.layering === "stacked";
 
-      const labels = new Uint8Array(n);
-      for (let i = 0; i < n; i++) {
-        const l = q.labels[i];
-        if (l === TRANSPARENT) { labels[i] = TRANSPARENT; continue; }
-        const g = groupOf[l];
-        labels[i] = stacked && transparent.has(g) ? TRANSPARENT : g;
-      }
+      const labels = new Uint8Array(n), drawn = new Uint8Array(256).fill(TRANSPARENT);
+      groupOf.forEach((g, l) => { if (!(stacked && transparent.has(g))) drawn[l] = g; });
+      for (let i = 0; i < n; i++) labels[i] = drawn[q.labels[i]];
       if (!comp || comp.length !== n) { comp = new Int32Array(n); queue = new Int32Array(n); }
       const det = DETAIL[Math.max(0, Math.min(4, opts.detail | 0))];
       say(0.3, "Removing specks…");
       const blurAt = opts.__blur != null ? opts.__blur : blurInfo.blur;
       const bSpeck = opts.__blurSpeck != null ? opts.__blurSpeck : BLUR_SPECK;
-      removeSpecks(labels, w, h, Math.round(det.minArea * Math.max(1, Math.sqrt(n) / 420) * (1 + bSpeck * blurAt)), comp, queue);
+      let compReady = removeSpecks(labels, w, h, Math.round(det.minArea * Math.max(1, Math.sqrt(n) / 420) * (1 + bSpeck * blurAt)), comp, queue);
 
       const border = new Map();
       const vote = (i) => { const l = labels[i]; if (l !== TRANSPARENT) border.set(l, (border.get(l) || 0) + 1); };
@@ -2528,20 +2610,21 @@
       if (recon) {
         tw = w * S; th = h * S;
         if (!hiComp || hiComp.length !== tw * th) { hiComp = new Int32Array(tw * th); hiQueue = new Int32Array(tw * th); }
-        tc = hiComp; tq = hiQueue;
+        tc = hiComp; tq = hiQueue; compReady = false;
         // the 4x map depends only on the source labels, so slider changes reuse it
         const reconKey = q.key + "|" + groupOf.join(",") + "|" + (stacked ? Array.from(transparent).join(",") : "") + "|" + det.minArea + "|" + subpixel;
         if (reconCache && reconCache.key === reconKey) tl = reconCache.labels;
         else {
           say(0.34, "Reconstructing edges…");
           tl = reconstructLabels(labels, w, h, S, subpixel ? makeCoverage(labels, data, w, h, colorOf) : null);
-          removeSpecks(tl, tw, th, (S * S) >> 1, tc, tq);
+          compReady = removeSpecks(tl, tw, th, (S * S) >> 1, tc, tq);
           reconCache = { key: reconKey, labels: tl };
         }
       }
 
-      const counts = new Array(G).fill(0);
-      for (let i = 0; i < tl.length; i++) if (tl[i] !== TRANSPARENT) counts[tl[i]]++;
+      const tally = new Float64Array(256);
+      for (let i = 0; i < tl.length; i++) tally[tl[i]]++;
+      const counts = Array.from({ length: G }, (_, g) => g < TRANSPARENT ? tally[g] : 0);
       if (S > 1) for (let g = 0; g < G; g++) counts[g] = counts[g] ? Math.max(1, Math.round(counts[g] / (S * S))) : 0;
       const order = counts.map((c, i) => i).filter((i) => counts[i] > 0).sort((a, b) => counts[b] - counts[a]);
       const smoothMode = !!opts.iconLogoMode;
@@ -2553,7 +2636,7 @@
       const settings = { err: baseErr, lineErr, smooth: baseSmooth + (recon ? RECON_SMOOTH : 0) + Math.round((opts.__blurSmooth != null ? opts.__blurSmooth : BLUR_SMOOTH) * blurAt), cornerDeg: CORNER_DEG[Math.max(0, Math.min(4, opts.corners | 0))], iconLogoMode: smoothMode, scale: S, shapes: opts.shapes !== false };
       // v2: small shapes get a looser, smoother fit with fewer corners
       const smallDeg = settings.cornerDeg < RIGHT_ANGLE_DEG ? Math.min(RIGHT_ANGLE_DEG, settings.cornerDeg + 20) : Math.min(150, settings.cornerDeg + 30);
-      settings.blur = blurAt;
+      settings.blur = blurAt; settings.compReady = compReady;
       // line-first fitting is for blurred pictures; on clean artwork it measured slightly worse
       settings.lineFirst = opts.lineFirst !== false && settings.blur > 0;
       settings.__primBlur = opts.__primBlur;
