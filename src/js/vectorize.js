@@ -1868,8 +1868,15 @@
     const corners = findCorners(px, py, n, closed, settings);
     // next to a moved end the outline is unreliable: leave it out, unless the chain is too short to spare it
     const near = closed ? 0 : Math.round(JN_NEAR * settings.scale), trim = n - 1 >= 3 * near;
-    const from = trim && startAt ? near : 0, to = trim && endAt ? n - 1 - near : n - 1;
+    let from = trim && startAt ? near : 0, to = trim && endAt ? n - 1 - near : n - 1;
     if (!closed) for (let i = 1; i < n - 1; i++) if (i < from || i > to) corners[i] = 0;
+    // the picture's own four corners stay sharp whatever the corner setting: rounding one bends the frame
+    if (settings.frame) for (let i = closed ? 0 : 1; i < (closed ? n : n - 1); i++) {
+      if ((px[i] !== 0 && px[i] !== settings.frame[0]) || (py[i] !== 0 && py[i] !== settings.frame[1])) continue;
+      corners[i] = 1;
+      if (i <= from) from = 0;
+      if (i >= to) to = n - 1;
+    }
     const cidx = [];
     if (!closed) { cidx.push(0); for (let i = 1; i < n - 1; i++) if (corners[i]) cidx.push(i); cidx.push(n - 1); }
     else for (let i = 0; i < n; i++) if (corners[i]) cidx.push(i);
@@ -2269,7 +2276,7 @@
       // an outline that touches itself falls apart in the rebuild: keep the original
       if (!best || Math.abs(Math.abs(bestArea) / (S * S) - Math.abs(area)) > 0.5 * n) return null;
       if (Math.sign(bestArea) !== Math.sign(area)) { best[0].reverse(); best[1].reverse(); }
-      const f = fitPolyline(best[0], best[1], true, Object.assign({}, base, { err: base.err * S * S * RECON_ERR, lineErr: base.lineErr * S * S, smooth: base.smooth + RECON_SMOOTH, scale: S, roundMin: ROUND_MIN_COVERAGE, refine: null }));
+      const f = fitPolyline(best[0], best[1], true, Object.assign({}, base, { err: base.err * S * S * RECON_ERR, lineErr: base.lineErr * S * S, smooth: base.smooth + RECON_SMOOTH, scale: S, roundMin: ROUND_MIN_COVERAGE, refine: null, frame: null }));
       const px = (v) => v / S + ox, py = (v) => v / S + oy;
       return Object.assign({}, f, {
         start: [px(f.start[0]), py(f.start[1])],
@@ -2794,7 +2801,7 @@
       const lineErr = det.err * det.err * (smoothMode ? 2.25 : 1) * S * S;
       // straight-line tolerance stays in source pixels: the 4x curve tolerance is tighter, which made
       // slightly noisy straight edges come out wavy
-      const settings = { err: baseErr, lineErr, smooth: baseSmooth + (recon ? RECON_SMOOTH : 0) + Math.round((opts.__blurSmooth != null ? opts.__blurSmooth : BLUR_SMOOTH) * blurAt), cornerDeg: CORNER_DEG[Math.max(0, Math.min(4, opts.corners | 0))], iconLogoMode: smoothMode, scale: S, shapes: opts.shapes !== false };
+      const settings = { err: baseErr, lineErr, smooth: baseSmooth + (recon ? RECON_SMOOTH : 0) + Math.round((opts.__blurSmooth != null ? opts.__blurSmooth : BLUR_SMOOTH) * blurAt), cornerDeg: CORNER_DEG[Math.max(0, Math.min(4, opts.corners | 0))], iconLogoMode: smoothMode, scale: S, shapes: opts.shapes !== false, frame: [tw, th] };
       // v2: small shapes get a looser, smoother fit with fewer corners
       const smallDeg = settings.cornerDeg < RIGHT_ANGLE_DEG ? Math.min(RIGHT_ANGLE_DEG, settings.cornerDeg + 20) : Math.min(150, settings.cornerDeg + 30);
       settings.blur = blurAt; settings.compReady = compReady;
@@ -2805,7 +2812,7 @@
       // the anti-aliasing coverage on the 4x path rounds a sharp corner by about a pixel: keep it sharp
       // a square tilted by under a degree has one stair step per side, which measured as a 1.6 px radius
       settings.roundMin = recon && subpixel ? ROUND_MIN_COVERAGE : 1.75;
-      settings.small = { roundMin: settings.roundMin, __roundBlur: settings.__roundBlur, __primBlur: settings.__primBlur, blur: settings.blur, lineFirst: settings.lineFirst, err: settings.err * 2, lineErr: settings.lineErr * 2, smooth: settings.smooth + 1, cornerDeg: smallDeg, iconLogoMode: smoothMode, scale: S, shapes: settings.shapes };
+      settings.small = { roundMin: settings.roundMin, __roundBlur: settings.__roundBlur, __primBlur: settings.__primBlur, blur: settings.blur, lineFirst: settings.lineFirst, err: settings.err * 2, lineErr: settings.lineErr * 2, smooth: settings.smooth + 1, cornerDeg: smallDeg, iconLogoMode: smoothMode, scale: S, shapes: settings.shapes, frame: settings.frame };
       // Adaptive simplification: a border between two colours that barely differ is poorly pinned
       // down by the pixels (noise moves it about), so it gets up to 3x the fitting tolerance.
       if (opts.adaptive !== false) {
