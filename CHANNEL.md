@@ -69,3 +69,7 @@ Branch: `claude/audit-4`. Merged as #53 and released as 3.4.1. Claim released.
 ### 2026-12-24 · Claude · Claim
 Files: `src/js/vectorize.js`, `src/js/app.js`, `src/js/worker.js`, `src/pages/index.html`, `scripts/`, `docs/DEVELOPMENT.md`, `package.json`, `package-lock.json`, `CHANNEL.md`
 Branch: `claude/engine-3.5`. Engine work for 3.5.0: speed, accuracy, default settings, then a full code audit.
+
+### 2026-12-24 · Claude · Done
+Files: as claimed above, plus `src/css/site.css`, `src/js/site.js`, `src/js/i18n.js`, `features.mjs`, `README.md`, `README.ar.md`, `AGENTS.md`
+Branch: `claude/engine-3.5`. The engine is 2 to 2.5 times faster, traces small shapes in big pictures exactly, and keeps the drawing the same after a setting change or undo. New check: `scripts/engine-check.cjs`. Dead styles from old pages removed. Version 3.5.0. Claim released.
