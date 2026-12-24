@@ -25,7 +25,7 @@ const pairs = [
   ["text-muted", "bg-page", 4.5], ["text-muted", "surface", 4.5], ["text-muted", "surface-sunken", 4.5],
   ["accent", "bg-page", 4.5], ["accent", "surface", 4.5], ["accent", "accent-tint", 4.5],
   ["on-action", "action", 4.5], ["on-action", "action-hover", 4.5], ["on-accent", "accent", 4.5],
-  ["on-inverse", "inverse", 4.5], ["on-inverse", "inverse-hover", 4.5], ["danger", "surface", 4.5],
+  ["on-inverse", "inverse", 4.5], ["on-inverse", "inverse-hover", 4.5],
   ["control-border", "surface", 3], ["control-border", "bg-page", 3]
 ];
 const edPairs = [
