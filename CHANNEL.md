@@ -73,3 +73,11 @@ Branch: `claude/engine-3.5`. Engine work for 3.5.0: speed, accuracy, default set
 ### 2026-12-24 · Claude · Done
 Files: as claimed above, plus `src/css/site.css`, `src/js/site.js`, `src/js/i18n.js`, `features.mjs`, `README.md`, `README.ar.md`, `AGENTS.md`
 Branch: `claude/engine-3.5`. The engine is 2 to 2.5 times faster, traces small shapes in big pictures exactly, and keeps the drawing the same after a setting change or undo. New check: `scripts/engine-check.cjs`. Dead styles from old pages removed. Version 3.5.0. Claim released.
+
+### 2026-12-24 · Claude · Claim
+Files: `src/js/vectorize.js`, `scripts/` (benchmark baseline), `CHANNEL.md`
+Branch: `claude/junctions`. Repairs the points where three or more colours meet in pictures under 800 px.
+
+### 2026-12-24 · Claude · Done
+Files: `src/js/vectorize.js`, `scripts/engine-check.cjs`, `scripts/bench-baseline.json`, `CHANNEL.md`
+Branch: `claude/junctions`. In pictures under 800 px, points where three or more colours meet are placed correctly and right angles stay straight. "Make all corners round" no longer rounds the picture's own corners. Benchmark baseline updated. Claim released.

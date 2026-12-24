@@ -1192,6 +1192,34 @@
     return isC;
   }
 
+  // Right angles between a horizontal and a vertical edge. The 4x rebuild rounds them off, and a small one
+  // was then fitted as a curve that bent the straight edges beside it. If both edges are straight from
+  // SQ_GAP to SQ_ARM source pixels away, the corner is where they meet. The idea that such edges must stay
+  // straight comes from PolyFit (Dominici et al., SIGGRAPH 2020). Marks them in isC, returns { i, x, y }.
+  const SQ_ARM = 3, SQ_GAP = 1.5;
+  function squareCorners(px, py, n, closed, sc, isC) {
+    const A = Math.round(SQ_ARM * sc), G = Math.round(SQ_GAP * sc), found = [];
+    if (n < 2 * A + 2) return found;
+    const at = (i) => (i + n) % n;
+    // 1: the outline runs level from a to b, 2: it runs upright, 0: neither
+    const run = (a, b) => {
+      const dx = Math.abs(px[at(b)] - px[at(a)]), dy = Math.abs(py[at(b)] - py[at(a)]);
+      return dx === b - a && !dy ? 1 : dy === b - a && !dx ? 2 : 0;
+    };
+    let best = null, last = -2;
+    for (let i = closed ? 0 : A; i < (closed ? n : n - A); i++) {
+      const u = run(i - A, i - G), v = u && run(i + G, i + A);
+      if (!v || u === v) continue;
+      const p = at(i - A), q = at(i + A), x = u === 1 ? px[q] : px[p], y = u === 1 ? py[p] : py[q];
+      const d = Math.abs(px[i] - x) + Math.abs(py[i] - y);
+      if (i - last > 1) found.push(best = { i, x, y, d }); // neighbours in a row see the same corner
+      else if (d < best.d) Object.assign(best, { i, x, y, d });
+      last = i;
+    }
+    for (const f of found) { for (let k = -G; k <= G; k++) isC[at(f.i + k)] = 0; isC[f.i] = 1; }
+    return found;
+  }
+
   function smoothOpen(xs, ys, iters) {
     const n = xs.length;
     if (n < 4) return;
@@ -1866,6 +1894,7 @@
       if (prim) return prim;
     }
     const corners = findCorners(px, py, n, closed, settings);
+    const square = settings.scale > 1 && settings.cornerDeg <= RIGHT_ANGLE_DEG ? squareCorners(px, py, n, closed, settings.scale, corners) : [];
     // next to a moved end the outline is unreliable: leave it out, unless the chain is too short to spare it
     const near = closed ? 0 : Math.round(JN_NEAR * settings.scale), trim = n - 1 >= 3 * near;
     let from = trim && startAt ? near : 0, to = trim && endAt ? n - 1 - near : n - 1;
@@ -1886,6 +1915,7 @@
     const cx = new Float64Array(n), cy = new Float64Array(n);
     for (let i = 0; i < n; i++) { cx[i] = px[i]; cy[i] = py[i]; }
     if (settings.refine) for (const i of cidx) if (closed || (i > 0 && i < n - 1)) cornerShift(px, py, n, closed, i, settings.refine, cx, cy);
+    for (const f of square) { cx[f.i] = f.x; cy[f.i] = f.y; }
     if (!closed && startAt) { cx[0] = startAt[0]; cy[0] = startAt[1]; }
     if (!closed && endAt) { cx[n - 1] = endAt[0]; cy[n - 1] = endAt[1]; }
     // kept in grid units on purpose: scaling it with the 4x reconstruction measured worse (0.29 vs 0.25 px)
