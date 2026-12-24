@@ -2100,7 +2100,7 @@
   // sits where the picture is half one colour and half the other. Each cubic's two inner control
   // points are re-solved (least squares, ends and tangent directions free) to pass through those
   // points. Ends stay put, so shared borders and corners still meet. Skipped when unclear.
-  // Run twice (refineTwice): the second pass measures along the normals of the corrected curve.
+  // Run twice: the second pass measures along the normals of the corrected curve.
   const CR_MIN_SIZE = 100, CR_SAMPLES = 24, CR_SAMPLES_MIN = 10, CR_REACH = 1.5, CR_STEP = 0.25, CR_MAXMOVE = 1.3, CR_MIN = 5;
   function makeCurveRefiner(data, w, h, S, colorOf) {
     const pal = new Map();
@@ -2192,7 +2192,7 @@
       }
       return out ? Object.assign({}, f, { segs: out }) : f;
     };
-    return function refineTwice(f, la, lb, sideAt) {
+    return (f, la, lb, sideAt) => {
       const once = refine(f, la, lb, sideAt);
       return once === f ? f : refine(once, la, lb, sideAt);
     };
@@ -2566,18 +2566,22 @@
   function createSession(img) {
     const w = img.width, h = img.height, n = w * h;
     const data = img.data;
-    // The last colour analysis, and the last one that chose its own colours. The editor sends the chosen
-    // colours back with every later change (opts.centers): those traces must reuse the first analysis,
-    // because assigning the pixels afresh to the same colours gives slightly different areas.
-    let quantLast = null, quantAuto = null;
+    let quantLast = null; // the last colour analysis
     const blurInfo = measureBlur(data, w, h);
     let comp = null, queue = null, hiComp = null, hiQueue = null, reconCache = null;
 
     function quant(opts, say, recon) {
       const binFlag = opts.iconLogoMode !== false ? 1 : 0;
-      const keyFor = (centers) => (opts.unblend === false ? "nb:" : "") + (centers ? "c:" + centers.map((c) => c.map((v) => v.toFixed(2)).join(",")).join(";") : "k:" + (opts.colors | 0)) + ":b" + binFlag + ":r" + (recon ? 1 : 0);
+      const keyFor = (centers) => (opts.unblend === false ? "nb:" : "") + "k:" + (opts.colors | 0) + (centers ? ":c:" + centers.map((c) => c.map((v) => v.toFixed(2)).join(",")).join(";") : "") + ":b" + binFlag + ":r" + (recon ? 1 : 0);
       const key = keyFor(opts.centers);
-      for (const q of [quantLast, quantAuto]) if (q && (q.key === key || q.centersKey === key)) return q;
+      if (quantLast && (quantLast.key === key || quantLast.centersKey === key)) return quantLast;
+      // The editor sends the colours it was given back with every later change. Assigning the pixels afresh
+      // to them gives slightly different areas, so when the analysis that chose them is no longer at hand
+      // (undo, mirror), it is run again; colours it would not choose are taken as given.
+      if (opts.centers) {
+        const chosen = quant(Object.assign({}, opts, { centers: null }), say, recon);
+        if (chosen.centersKey === key) return chosen;
+      }
       say(0.04, "Binarizing & smoothing edges…");
       let srcData = recon ? bilateralFilter(data, w, h, 2, 1.5, 28) : data;
       if (!img.__binarized && opts.iconLogoMode !== false) {
@@ -2647,9 +2651,7 @@
         for (let i = 0; i < n; i++) labels[i] = to[labels[i]];
         centers = keep.map((j) => centers[j]); counts = keep.map((j) => counts[j]);
       }
-      quantLast = { centers, labels, counts, key, centersKey: keyFor(centers) };
-      if (!opts.centers) quantAuto = quantLast;
-      return quantLast;
+      return quantLast = { centers, labels, counts, key, centersKey: keyFor(centers) };
     }
 
     function trace(options, progress) {

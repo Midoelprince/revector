@@ -37,7 +37,7 @@
     function exampleData(i) {
       if (!cache.has(i)) {
         // shown at 1600 px on the long side (sharp on large and high-DPI screens); traced from an
-        // 800 px copy, because tracing runs on the page thread and 1600 px takes about 2 s per picture
+        // 800 px copy, because tracing runs on the page thread and must not hold up the page
         const ex = EX.list[i], long = Math.max(ex.w, ex.h), canvas = EX.render(ex, SHOWCASE_SIZE / long);
         cache.set(i, { canvas, result: R.trace(imageDataOf(EX.render(ex, TRACE_SIZE / long)), { colors: 0, detail: 3, corners: 2, layering: "stacked" }) });
       }
@@ -713,7 +713,6 @@
       else if (k === "edit") { st.edit = el.checked; render(); }
       else if (k === "strokes") { st.strokes = el.checked; render(); }
     }));
-
 
     // ---- editor panels: a tool list, each tool opens its own panel ----
     function showPanel(name) {

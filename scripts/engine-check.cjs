@@ -28,6 +28,12 @@ for (const [w, h] of [[1, 1], [2, 1], [1, 9], [2, 2], [3, 3], [5, 40], [64, 64],
     if (/NaN|Infinity|undefined/.test(svg + R.toPDF(first, {}) + R.toEPS(first, {}) + R.toDXF(first, {}))) throw new Error("bad number in an export");
     const again = session.trace(Object.assign({}, o, { centers: first.clusters.map((c) => c.rgb) }));
     if (R.toSVG(again, {}) !== svg) throw new Error("tracing again with the same colours changed the drawing");
+    // undo after a change of the number of colours
+    session.trace(Object.assign({}, o, { colors: 5 }));
+    const undone = session.trace(Object.assign({}, o, { centers: first.clusters.map((c) => c.rgb) }));
+    if (R.toSVG(undone, {}) !== svg) throw new Error("undoing a colour change does not give the first drawing back");
+    // colours of the caller's own choice are taken as given
+    if (session.trace(Object.assign({}, o, { centers: [[0, 0, 0], [250, 250, 250]] })).clusters.length !== 2) throw new Error("given colours were not used");
   } catch (e) { bad++; console.log(`${w}x${h} ${name} ${JSON.stringify(o)}: ${e.message}`); }
 }
 console.log(`${bad ? "FAIL" : "PASS"}: ${runs - bad}/${runs}`);
