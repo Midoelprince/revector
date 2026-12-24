@@ -15,7 +15,7 @@
     ".desk-check:hover{color:var(--accent);border-color:var(--accent)}",
     ".desk-check:focus-visible,.desk-btn:focus-visible,.desk-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
     ".desk-check[disabled]{color:var(--text-muted);border-color:var(--border-subtle);cursor:default}",
-    ".desk-check.is-available,.desk-check.is-ready{color:var(--accent);border-color:var(--accent);background:var(--accent-tint,rgba(11,120,148,.08));font-weight:600}",
+    ".desk-check.is-available,.desk-check.is-ready{color:var(--accent);border-color:var(--accent);background:var(--accent-tint,rgba(15,110,86,.08));font-weight:600}",
     ".desk-check.is-available::before{content:'';display:inline-block;width:8px;height:8px;margin-inline-end:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--accent-tint,rgba(11,120,148,.18))}",
     ".desk-check.is-ready{background:var(--accent);color:var(--on-accent)}",
     ".desk-check.is-ready:hover{color:var(--on-accent);filter:brightness(1.08)}",

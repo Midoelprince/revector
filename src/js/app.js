@@ -77,7 +77,7 @@
       views[0].replaceChildren(img(pixUrl, "px"));
       views[1].replaceChildren(img("data:image/svg+xml;charset=utf-8," + encodeURIComponent(R.toSVG(d.result))));
       loupeView.replaceChildren(img(pixUrl, "px"));
-      loupeView.insertAdjacentHTML("beforeend", svgFrom(d.result, { strokes: true, stroke: "#00d8ff", width: 1.6 }));
+      loupeView.insertAdjacentHTML("beforeend", svgFrom(d.result, { strokes: true, stroke: "var(--trace)", width: 1.6 }));
       $$("button", list).forEach((b, j) => b.setAttribute("aria-pressed", j === i ? "true" : "false"));
       layout();
     }

@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/logo-dark.svg">
-  <img src="docs/img/logo.svg" width="88" height="88" alt="Revector logo">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-dark.png">
+  <img src="docs/img/hero-light.png" alt="Revector: pixels in, clean paths out. A 128 by 128 pixel parrot on the left and Revector's own vector trace of it, with its anchor points, on the right" width="880">
 </picture>
 
 <h1>Revector</h1>
@@ -11,8 +11,8 @@
 Free · Offline · No account · No watermark</p>
 
 <p>
-  <a href="https://github.com/Midoelprince/revector/releases/latest"><img src="https://img.shields.io/github/v/release/Midoelprince/revector?style=flat-square&color=0b7894&label=release" alt="Latest release"></a>
-  <a href="https://github.com/Midoelprince/revector/releases"><img src="https://img.shields.io/github/downloads/Midoelprince/revector/total?style=flat-square&color=0b7894" alt="Downloads"></a>
+  <a href="https://github.com/Midoelprince/revector/releases/latest"><img src="https://img.shields.io/github/v/release/Midoelprince/revector?style=flat-square&color=0f6e56&label=release" alt="Latest release"></a>
+  <a href="https://github.com/Midoelprince/revector/releases"><img src="https://img.shields.io/github/downloads/Midoelprince/revector/total?style=flat-square&color=0f6e56" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%2B%20·%20web-555?style=flat-square" alt="Platform: Windows and web">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Midoelprince/revector?style=flat-square&color=555" alt="MIT license"></a>
 </p>
@@ -26,8 +26,6 @@ Free · Offline · No account · No watermark</p>
   <span> · </span>
   <a href="README.ar.md">العربية</a>
 </h3>
-
-<img src="docs/img/before-after.png" alt="A 128×128 PNG on the left and Revector's vector trace of it on the right, with a loupe on the same spot" width="880">
 
 </div>
 
@@ -50,16 +48,16 @@ Free · Offline · No account · No watermark</p>
 ## Features
 
 <table>
-<tr><td width="230">🎯 <b>Automatic tracing</b></td><td>Open a picture and the trace starts at once. Colours, detail and corners are chosen for you, and you can change them all.</td></tr>
-<tr><td width="230">⭕ <b>True shapes</b></td><td>Circles, ellipses, rectangles, rounded rectangles, polygons and stars come out as real geometry, not wobbly outlines.</td></tr>
-<tr><td width="230">🔍 <b>Small and blurry pictures</b></td><td>Pictures under 800 px are rebuilt at 4× before tracing, so pixel steps and soft halos turn into clean curves. Small shapes inside a big picture get the same treatment.</td></tr>
-<tr><td width="230">🎨 <b>Palette editing</b></td><td>Recolour, merge, split or hide any colour, and remove the background with one click.</td></tr>
-<tr><td width="230">✂️ <b>Shape editing</b></td><td>Click shapes away, crop, add mirror symmetry, and set how sharp or round corners come out. Undo and redo with Ctrl+Z / Ctrl+Y.</td></tr>
-<tr><td width="230">👀 <b>Side-by-side check</b></td><td>Drag the divider between pixels and vectors, or switch to vectors only, pixels only or outlines.</td></tr>
-<tr><td width="230">📦 <b>Five formats</b></td><td>SVG, EPS, PDF, DXF and high-resolution PNG. Stacked or cut-out layering, and an optional gap filler.</td></tr>
-<tr><td width="230">🔒 <b>Private</b></td><td>No network needed. Your pictures never leave your computer.</td></tr>
-<tr><td width="230">🌐 <b>English and Arabic</b></td><td>The whole interface, including the editor, switches to a right-to-left Arabic layout.</td></tr>
-<tr><td width="230">🔄 <b>Updates itself</b></td><td>The installed app tells you when a new version is out and installs it for you.</td></tr>
+<tr><td width="230"><img src="docs/img/icons/trace.svg" width="22" height="22" align="center" alt=""> <b>Automatic tracing</b></td><td>Open a picture and the trace starts at once. Colours, detail and corners are chosen for you, and you can change them all.</td></tr>
+<tr><td width="230"><img src="docs/img/icons/shapes.svg" width="22" height="22" align="center" alt=""> <b>True shapes</b></td><td>Circles, ellipses, rectangles, rounded rectangles, polygons and stars come out as real geometry, not wobbly outlines.</td></tr>
+<tr><td width="230"><img src="docs/img/icons/small.svg" width="22" height="22" align="center" alt=""> <b>Small and blurry pictures</b></td><td>Pictures under 800 px are rebuilt at 4× before tracing, so pixel steps and soft halos turn into clean curves. Small shapes inside a big picture get the same treatment.</td></tr>
+<tr><td width="230"><img src="docs/img/icons/palette.svg" width="22" height="22" align="center" alt=""> <b>Palette editing</b></td><td>Recolour, merge, split or hide any colour, and remove the background with one click.</td></tr>
+<tr><td width="230"><img src="docs/img/icons/edit.svg" width="22" height="22" align="center" alt=""> <b>Shape editing</b></td><td>Click shapes away, crop, add mirror symmetry, and set how sharp or round corners come out. Undo and redo with Ctrl+Z / Ctrl+Y.</td></tr>
+<tr><td width="230"><img src="docs/img/icons/compare.svg" width="22" height="22" align="center" alt=""> <b>Side-by-side check</b></td><td>Drag the divider between pixels and vectors, or switch to vectors only, pixels only or outlines.</td></tr>
+<tr><td width="230"><img src="docs/img/icons/formats.svg" width="22" height="22" align="center" alt=""> <b>Five formats</b></td><td>SVG, EPS, PDF, DXF and high-resolution PNG. Stacked or cut-out layering, and an optional gap filler.</td></tr>
+<tr><td width="230"><img src="docs/img/icons/private.svg" width="22" height="22" align="center" alt=""> <b>Private</b></td><td>No network needed. Your pictures never leave your computer.</td></tr>
+<tr><td width="230"><img src="docs/img/icons/languages.svg" width="22" height="22" align="center" alt=""> <b>English and Arabic</b></td><td>The whole interface, including the editor, switches to a right-to-left Arabic layout.</td></tr>
+<tr><td width="230"><img src="docs/img/icons/update.svg" width="22" height="22" align="center" alt=""> <b>Updates itself</b></td><td>The installed app tells you when a new version is out and installs it for you.</td></tr>
 </table>
 
 ## Screenshots

@@ -17,13 +17,12 @@ fs.mkdirSync(dist, { recursive: true });
 const BRAND = "Revector";
 
 // ---------- shared pieces ----------
-// The mark: a pen nib, smooth on the right and drawn in pixel steps on the left, with a keyhole slit
-// cut out (drawn the opposite way round, so it stays see-through). Same shapes as scripts/make-icon.mjs.
-// The header logo crops the empty margin (viewBox 5 6 54 54) so the mark matches the wordmark height.
-const MARK_NIB = `<path d="M32 6C40 14 50 24 50 32L32 60V56H29V50H25V44H21V38H17V32H14V26H18V20H22V14H26V8H30V6ZM31 36.39V54H33V36.39A4.5 4.5 0 1 0 31 36.39Z" fill="#e4572e"/>`;
-const logo = `<svg viewBox="5 6 54 54" aria-hidden="true" focusable="false">${MARK_NIB}</svg>`;
-// Browser tabs and the app icon: the mark at 90%, centred on an ink tile.
-const favicon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#12182b"/><g transform="translate(3.2 2.3) scale(.9)">${MARK_NIB}</g></svg>`;
+// The mark (Grid-to-Arc): three pixel blocks turn into a smooth arc and form an R, with one amber anchor point.
+// Same shapes as scripts/make-icon.mjs and docs/img/logo.svg. It is never mirrored in Arabic.
+const MARK = "M8 20h12v12H8zM20 32h12v12H20zM8 44h12v12H8zM20 8h19c9.39 0 17 7.61 17 17 0 7.6-5 14-11.9 16.2 2.7 4.2 6.7 6.4 11.9 6.8v8c-11.8-.4-20.5-7.8-21.5-19.5v-5H39a6.5 6.5 0 0 0 0-13H20z";
+const logo = `<svg viewBox="8 8 48 48" aria-hidden="true" focusable="false"><path d="${MARK}" fill="var(--accent)"/><path d="M35 22h6v6h-6z" fill="var(--spark)"/></svg>`;
+// Browser tabs: no anchor point, and one block is exactly 3 px at 16 px. The colour follows the browser theme.
+const favicon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><style>path{fill:#0f6e56}@media (prefers-color-scheme:dark){path{fill:#2ec49a}}</style><path d="${MARK}"/></svg>`;
 
 const langIcon = `<svg viewBox="0 0 26 23" aria-hidden="true" focusable="false"><path d="M5 1.5h16a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4h-9l-5 3.5v-3.5H5a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4Z" fill="currentColor"/><g fill="none" stroke="#fff" stroke-width="1.2"><circle cx="13" cy="10" r="5.6"/><path d="M7.4 10h11.2M13 4.4c-2.6 3-2.6 8.2 0 11.2M13 4.4c2.6 3 2.6 8.2 0 11.2"/></g></svg>`;
 
@@ -76,7 +75,7 @@ function nav(active) {
   <div class="wrap">
     <div class="nav-bar">
       <a class="brand" href="/">${logo}<span>${BRAND}</span></a>
-      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-menu" aria-label="Menu"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 4.5h14M2 9h14M2 13.5h14" stroke="#12182b" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-menu" aria-label="Menu"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 4.5h14M2 9h14M2 13.5h14" stroke="#101d1a" stroke-width="1.6" stroke-linecap="round"/></svg></button>
       <div class="nav-menu" id="nav-menu">
         <ul class="nav-links">
           ${link("/#how-title", "How It Works", "how")}
@@ -129,8 +128,8 @@ function layout({ title, description, body, active, scripts = [] }) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>${title}</title>
 <meta name="description" content="${description}">
-<meta name="theme-color" content="#f6f7f4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0d1222" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f6f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1412" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/fonts/plex-sans-arabic-latin-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/plex-sans-arabic-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -202,7 +201,6 @@ function copyDir(from, to) {
 }
 copyDir(path.join(src, "css"), path.join(dist, "assets", "css"));
 copyDir(path.join(src, "js"), path.join(dist, "assets", "js"));
-copyDir(path.join(src, "img"), path.join(dist, "assets", "img"));
 fs.mkdirSync(path.join(dist, "assets", "fonts"), { recursive: true });
 for (const [from, to] of [
   ["node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-400-normal.woff2", "assets/fonts/plex-sans-arabic-arabic-400.woff2"],

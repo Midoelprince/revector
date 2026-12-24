@@ -1,8 +1,8 @@
 <div align="center" dir="rtl">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/logo-dark.svg">
-  <img src="docs/img/logo.svg" width="88" height="88" alt="شعار Revector">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-ar-dark.png">
+  <img src="docs/img/hero-ar-light.png" alt="برنامج Revector: بكسلات تدخل ومسارات نظيفة تخرج. ببغاء من 128 بكسل على اليسار، ونتيجة Revector المتجهة مع نقاط التحكم على اليمين" width="880">
 </picture>
 
 <h1>Revector</h1>
@@ -11,8 +11,8 @@
 مجاني · يعمل دون إنترنت · بلا حساب · بلا علامة مائية</p>
 
 <p>
-  <a href="https://github.com/Midoelprince/revector/releases/latest"><img src="https://img.shields.io/github/v/release/Midoelprince/revector?style=flat-square&color=0b7894&label=release" alt="آخر إصدار"></a>
-  <a href="https://github.com/Midoelprince/revector/releases"><img src="https://img.shields.io/github/downloads/Midoelprince/revector/total?style=flat-square&color=0b7894" alt="التنزيلات"></a>
+  <a href="https://github.com/Midoelprince/revector/releases/latest"><img src="https://img.shields.io/github/v/release/Midoelprince/revector?style=flat-square&color=0f6e56&label=release" alt="آخر إصدار"></a>
+  <a href="https://github.com/Midoelprince/revector/releases"><img src="https://img.shields.io/github/downloads/Midoelprince/revector/total?style=flat-square&color=0f6e56" alt="التنزيلات"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Midoelprince/revector?style=flat-square&color=555" alt="رخصة MIT"></a>
 </p>
 

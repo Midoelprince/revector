@@ -81,3 +81,11 @@ Branch: `claude/junctions`. Repairs the points where three or more colours meet 
 ### 2026-12-24 · Claude · Done
 Files: `src/js/vectorize.js`, `scripts/engine-check.cjs`, `scripts/bench-baseline.json`, `CHANNEL.md`
 Branch: `claude/junctions`. In pictures under 800 px, points where three or more colours meet are placed correctly and right angles stay straight. "Make all corners round" no longer rounds the picture's own corners. Benchmark baseline updated. Claim released.
+
+### 2026-12-24 · Claude · Claim
+Files: `build.mjs`, `features.mjs`, `src/css/site.css`, `src/pages/index.html`, `src/js/app.js`, `src/js/desktop.js`, `src/img/`, `electron/main.cjs`, `electron/icon.png`, `scripts/make-icon.mjs`, `scripts/contrast.mjs`, `scripts/readme-hero.html`, `docs/DEVELOPMENT.md`, `docs/img/`, `README.md`, `README.ar.md`, `CHANNEL.md`
+Branch: `claude/grid-to-arc`. New visual identity chosen by the owner (Grid-to-Arc): R mark, green and amber colours, editor icons, no robot. New screenshots.
+
+### 2026-12-24 · Claude · Done
+Files: as claimed above
+Branch: `claude/grid-to-arc`. The new identity is in the site, the editor, the Windows icon and both README files. `docs/img/before-after.png` is replaced by `docs/img/hero-*.png`. Claim released.

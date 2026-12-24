@@ -100,7 +100,7 @@ Check with `npm ls semver tar minimatch @electron/asar glob --all` after an elec
 
 ## README images
 
-- `docs/img/before-after.png` is drawn by `scripts/readme-hero.html` from a real Revector trace. The steps are in its header comment.
+- `docs/img/hero-*.png` (the picture at the top of both README files, light and dark) is drawn by `scripts/readme-hero.html` from a real Revector trace. The steps are in its header comment.
 - The screenshots in `docs/img/` were taken from the built site at 1440×900.
 
 ## Fonts
