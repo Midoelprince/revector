@@ -239,7 +239,7 @@ function createWindow() {
     minWidth: 1280,
     minHeight: 800,
     title: "Revector",
-    backgroundColor: nativeTheme.shouldUseDarkColors ? "#0d1222" : "#f6f7f4", // page colour before the first paint
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#0b1412" : "#f4f6f4", // page colour before the first paint
     icon: isFile(ICON) ? ICON : undefined,
     autoHideMenuBar: true,
     show: false,
