@@ -1,21 +1,21 @@
 {
-  "date": "2026-12-08",
+  "date": "2026-12-24",
   "suites": {
     "big": {
-      "err": 5.71,
-      "bad": 199.6,
-      "nodes": 1194
+      "err": 5.19,
+      "bad": 179.7,
+      "nodes": 1209
     },
     "small": {
-      "err": 9.36,
-      "bad": 309.5,
-      "nodes": 1524
+      "err": 9.13,
+      "bad": 300.7,
+      "nodes": 1476
     },
     "degraded": {
-      "err": 37.11,
-      "bad": 332.6,
-      "edge": 0.367,
-      "nodes": 2303
+      "err": 36.93,
+      "bad": 324.9,
+      "edge": 0.366,
+      "nodes": 2221
     },
     "tiny": {
       "err": 13.99,
@@ -25,14 +25,14 @@
     },
     "shapes": {
       "wrong": 0,
-      "freeLines": 13
+      "freeLines": 9
     },
     "sign": {
-      "wobble": 0.105,
-      "bias": 0.388,
-      "err": 30.182,
-      "bad": 98.562,
-      "nodes": 291.25
+      "wobble": 0.106,
+      "bias": 0.389,
+      "err": 30.163,
+      "bad": 97.85,
+      "nodes": 292.25
     }
   }
 }

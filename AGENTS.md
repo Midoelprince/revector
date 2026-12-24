@@ -24,7 +24,8 @@ Each release goes through a version-bump PR (`package.json` line 3, `package-loc
 - Clean artwork must stay byte-identical to `main` unless the change is meant for it.
 - If you change the engine (`src/js/vectorize.js`), run after `npm run build`:
   - `npm run bench`. It runs the accuracy, shape and sign suites in a headless browser and must print `PASS`. Paste its table into the PR. Update `scripts/bench-baseline.json` (`npm run bench -- --update`) only when the change is meant to move the numbers.
-  - `node scripts/shapes-grid.cjs src/js/vectorize.js 120,220,500,900`. Every shape must pass.
+  - `node scripts/shapes-grid.cjs src/js/vectorize.js 120,220,500,900,900@60`. Every shape must pass.
+  - `node scripts/engine-check.cjs src/js/vectorize.js`. It must print `PASS`.
   - Details, and how to run one suite by hand in the browser, are in `docs/DEVELOPMENT.md`.
 
 ## Do not

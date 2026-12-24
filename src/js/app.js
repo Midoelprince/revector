@@ -221,14 +221,7 @@
         if (id !== st.job) return;
         if (resetPalette || !st.clusters) {
           st.clusters = result.clusters;
-          // one cell per color that survived; empty clusters ride along in the first cell
-          st.cells = [];
-          const used = result.clusters.map((c, i) => i).filter((i) => result.clusters[i].count > 0);
-          used.forEach((k) => st.cells.push({ members: [k], color: result.clusters[k].color, transparent: false }));
-          if (!st.cells.length) st.cells.push({ members: [0], color: result.clusters[0].color, transparent: false });
-          result.clusters.forEach((c, k) => { if (!c.count) st.cells[0].members.push(k); });
-          // groups of the first trace were cluster ids; trace again with the cell layout
-          if (used.length !== result.clusters.length) { run(false); return; }
+          st.cells = result.clusters.map((c, k) => ({ members: [k], color: c.color, transparent: false }));
         }
         progress.classList.remove("on");
         st.result = result; st.hidden = st.pendingHidden || new Set(); st.pendingHidden = null;

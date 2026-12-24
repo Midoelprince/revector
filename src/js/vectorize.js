@@ -241,7 +241,7 @@
   const RECON_MAX = 800, RECON_SCALE = 4;
   // Straight pixel runs at least this long get their edge placed from the anti-aliasing (shorter
   // runs belong to slanted or curved edges, where the run midpoints already sit on the edge).
-  const SUBPIXEL_MIN_RUN = 8;
+  const SUBPIXEL_MIN_RUN = 5;
   // Adaptive simplification: borders between colours closer than SOFT_HI (RGB-like distance) get a
   // looser fit, up to SOFT_MAX times the tolerance at SOFT_LO and below.
   const SOFT_LO = 14, SOFT_HI = 48, SOFT_MAX = 3;
@@ -249,9 +249,9 @@
   const RECON_ERR = 0.25;
   // The 4x outline still carries a faint ripple with the period of one source pixel; left alone, the
   // curve fitter breaks it into runs of short straight pieces (the jagged look of small pictures).
-  // Three extra smoothing passes remove it: measured on the examples at ~450 px, 44% fewer points at
-  // the same accuracy; at ~225 px, 31% fewer points for ~4% more error.
-  const RECON_SMOOTH = 3;
+  // Extra smoothing passes remove it. Three: measured on the examples at ~450 px, 44% fewer points at
+  // the same accuracy; at ~225 px, 31% fewer points for ~4% more error. A fourth: 2 to 3% fewer still.
+  const RECON_SMOOTH = 4;
 
   // How blurred and how noisy is the picture? Measured on the raw pixels.
   //  width: median 10-90% width (px) of strong colour edges, taken across the edge between the
@@ -1682,7 +1682,8 @@
       return mx <= lim && sum / n <= meanLim ? mx : Infinity;
     };
     const ccw = M.sign;
-    const cands = [];
+    const cands = [], mean = (dist) => { let s = 0; for (let i = 0; i < n; i++) s += dist(px[i], py[i]); return s / n; };
+    let rounded = null; // mean error of a rounded rectangle whose corners are clearly shorter than its sides
     // ellipse (circle when the axes agree) from the second moments of the filled outline
     {
       const tr = M.sxx + M.syy, det = M.sxx * M.syy - M.sxy * M.sxy, disc = Math.sqrt(Math.max(0, tr * tr / 4 - det));
@@ -1759,7 +1760,9 @@
         hw -= bestFit.inset; hh -= bestFit.inset; r = bestFit.r;
         // blur rounds every corner a little: on a blurred picture a small radius is the blur, not the design
         if (r < ((settings.roundMin || 1.0) + (settings.__roundBlur != null ? settings.__roundBlur : ROUND_BLUR) * (settings.blur || 0)) * sc) r = 0;
-        const e = accept((x, y) => { const dx = x - cx, dy = y - cy; return roundRectDist(dx * cs + dy * sn, -dx * sn + dy * cs, hw, hh, r); });
+        const dist = (x, y) => { const dx = x - cx, dy = y - cy; return roundRectDist(dx * cs + dy * sn, -dx * sn + dy * cs, hw, hh, r); };
+        const e = accept(dist);
+        if (e < Infinity && r > 0 && r < 0.6 * Math.min(hw, hh)) rounded = mean(dist);
         if (e < Infinity) cands.push({ e, path: () => primitivePath(roundRectSegs(hw, hh, r), cx, cy, th, ccw) });
       }
     }
@@ -1767,8 +1770,10 @@
     if (settings.polygons !== false) {
       const hull = convexHull(px, py);
       const hullArea = Math.abs(polyArea(hull));
-      if (hull.length >= 3 && hullArea > 0 && M.area / hullArea > 0.96) {
-        for (let k = 3; k <= 12; k++) {
+      // convex: fills its hull, up to a quarter of a source pixel along the outline (rounded tips of a small triangle)
+      const fills = M.area / hullArea;
+      if (hull.length >= 3 && hullArea > 0 && (fills > 0.96 || (fills > 0.9 && hullArea - M.area < 0.25 * sc * n))) {
+        for (let k = 3; k <= (fills > 0.96 ? 12 : 5); k++) {
           const V = fitPolygon(px, py, hull, k, sc);
           if (!V) continue;
           let e = accept((x, y) => polyDist(V, x, y));
@@ -1781,6 +1786,8 @@
             for (let i = 0; i < n; i++) { const dx = px[i] - M.cx, dy = py[i] - M.cy; se += ellipseDist(dx * cs + dy * sn, -dx * sn + dy * cs, a, b); sp += polyDist(V, px[i], py[i]); }
             if (!(sp < 0.6 * se)) e = Infinity;
           }
+          // an octagon follows the small round corners of a rectangle just as closely: only a clearly better one wins
+          if (k >= 5 && e < Infinity && rounded !== null && mean((x, y) => polyDist(V, x, y)) > 0.55 * rounded) e = Infinity;
           // the fewest corners that fit wins: a triangle is not also a pentagon
           if (e < Infinity) {
             if (Math.sign(polyArea(V)) !== ccw) V.reverse();
@@ -2093,7 +2100,8 @@
   // sits where the picture is half one colour and half the other. Each cubic's two inner control
   // points are re-solved (least squares, ends and tangent directions free) to pass through those
   // points. Ends stay put, so shared borders and corners still meet. Skipped when unclear.
-  const CR_MIN_SIZE = 100, CR_SAMPLES = 10, CR_REACH = 1.5, CR_STEP = 0.25, CR_MAXMOVE = 0.9, CR_MIN = 5;
+  // Run twice (refineTwice): the second pass measures along the normals of the corrected curve.
+  const CR_MIN_SIZE = 100, CR_SAMPLES = 24, CR_SAMPLES_MIN = 10, CR_REACH = 1.5, CR_STEP = 0.25, CR_MAXMOVE = 1.3, CR_MIN = 5;
   function makeCurveRefiner(data, w, h, S, colorOf) {
     const pal = new Map();
     const col = (l) => { let c = pal.get(l); if (!c) { c = colorOf(l); pal.set(l, c); } return c; };
@@ -2126,7 +2134,7 @@
     }
     // la, lb: the labels on the two sides of the whole border; or sideAt(x, y) (grid units) gives the
     // label at a point, read on both sides of each curve (stacked layers, whose outline borders many colours)
-    return function refine(f, la, lb, sideAt) {
+    const refine = (f, la, lb, sideAt) => {
       let ca = null, cb = null;
       if (!sideAt) {
         if (la === lb || la >= OUTSIDE || lb >= OUTSIDE) return f;
@@ -2149,9 +2157,11 @@
           ca = col(a); cb = col(b);
           if (!ca[3] || !cb[3]) continue;
         }
+        // a short curve crosses few pixels: more samples than that add nothing
+        const N = Math.max(CR_SAMPLES_MIN, Math.min(CR_SAMPLES, Math.ceil(2 * Math.hypot(P3[0] - P0[0], P3[1] - P0[1]))));
         let a11 = 0, a12 = 0, a22 = 0, r1x = 0, r1y = 0, r2x = 0, r2y = 0, k = 0;
-        for (let i = 1; i < CR_SAMPLES; i++) {
-          const t = i / CR_SAMPLES, u = 1 - t;
+        for (let i = 1; i < N; i++) {
+          const t = i / N, u = 1 - t;
           const bx = u * u * u * P0[0] + 3 * u * u * t * P1[0] + 3 * u * t * t * P2[0] + t * t * t * P3[0];
           const by = u * u * u * P0[1] + 3 * u * u * t * P1[1] + 3 * u * t * t * P2[1] + t * t * t * P3[1];
           let dx = 3 * u * u * (P1[0] - P0[0]) + 6 * u * t * (P2[0] - P1[0]) + 3 * t * t * (P3[0] - P2[0]);
@@ -2182,6 +2192,10 @@
       }
       return out ? Object.assign({}, f, { segs: out }) : f;
     };
+    return function refineTwice(f, la, lb, sideAt) {
+      const once = refine(f, la, lb, sideAt);
+      return once === f ? f : refine(once, la, lb, sideAt);
+    };
   }
 
   function reverseFit(f) {
@@ -2193,6 +2207,68 @@
       segs.push(s.l ? { l: [to[0], to[1]] } : { c: [s.c[2], s.c[3], s.c[0], s.c[1], to[0], to[1]] });
     }
     return { start: pts[pts.length - 1], segs };
+  }
+
+  // Small outlines in a big picture. A picture under RECON_MAX is rebuilt at RECON_SCALE x before
+  // tracing; a bigger one is traced on its own pixels, where the stair steps of a 60 px star hide its
+  // shape. So each closed outline of FINE_MIN to FINE_MAX px gets the same rebuild on its own small patch.
+  // Returns fine(pxs, pys, settings): the fitted outline in picture pixels, or null to fit it as it is.
+  const FINE_MIN = 9, FINE_MAX = 160;
+  function makeFineFitter(labels, data, w, h, colorOf) {
+    const S = RECON_SCALE, pad = 3;
+    return (pxs, pys, base) => {
+      const n = pxs.length;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, area = 0;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        if (pxs[i] < x0) x0 = pxs[i]; if (pxs[i] > x1) x1 = pxs[i]; if (pys[i] < y0) y0 = pys[i]; if (pys[i] > y1) y1 = pys[i];
+        area += pxs[i] * pys[j] - pxs[j] * pys[i];
+      }
+      const big = Math.max(x1 - x0, y1 - y0);
+      if (big < FINE_MIN || big > FINE_MAX || Math.min(x1 - x0, y1 - y0) < 3) return null;
+      const ox = Math.max(0, x0 - pad), oy = Math.max(0, y0 - pad), bw = Math.min(w, x1 + pad) - ox, bh = Math.min(h, y1 + pad) - oy;
+      // the filled outline: every vertical step of it flips the cells to its right
+      const mask = new Uint8Array(bw * bh);
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        if (pxs[i] === pxs[j] && pxs[i] - ox < bw) mask[(Math.min(pys[i], pys[j]) - oy) * bw + pxs[i] - ox] ^= 1;
+      }
+      for (let y = 0; y < bh; y++) for (let x = 1; x < bw; x++) mask[y * bw + x] ^= mask[y * bw + x - 1];
+      // makeCoverage for inside / outside, with the colours of the real labels on both sides
+      const cov = (i, side) => {
+        const x = i % bw, y = (i / bw) | 0, own = mask[i], g = (y + oy) * w + x + ox;
+        let other = -1, k = 0;
+        for (const [ok, a, b] of [[x > 0, i - 1, g - 1], [x + 1 < bw, i + 1, g + 1], [y > 0, i - bw, g - w], [y + 1 < bh, i + bw, g + w]]) {
+          if (!ok || mask[a] === own) continue;
+          if (other >= 0 && labels[b] !== other) return -1;
+          other = labels[b]; k++;
+        }
+        if (k < 1 || k > 2) return -1;
+        const t = mixShare(premulAt(data, g), colorOf(labels[g]), colorOf(other));
+        if (t < 0) return -1;
+        const mine = k === 2 ? Math.sqrt(1 - t) : 1 - t;
+        return own === side ? mine : 1 - mine;
+      };
+      const W = bw * S, H = bh * S, hi = reconstructLabels(mask, bw, bh, S, cov);
+      let best = null, bestArea = 0;
+      walkLoops(buildEdges(hi, W, H), W, H, (buf, m, rx, ry) => {
+        if (!hi[ry * W + rx]) return;
+        const X = new Float64Array(m), Y = new Float64Array(m);
+        for (let i = 0; i < m; i++) { X[i] = buf[i] % (W + 1); Y[i] = (buf[i] / (W + 1)) | 0; }
+        let a = 0;
+        for (let i = 0; i < m; i++) { const j = (i + 1) % m; a += X[i] * Y[j] - X[j] * Y[i]; }
+        if (Math.abs(a) > Math.abs(bestArea)) { best = [X, Y]; bestArea = a; }
+      });
+      // an outline that touches itself falls apart in the rebuild: keep the original
+      if (!best || Math.abs(Math.abs(bestArea) / (S * S) - Math.abs(area)) > 0.5 * n) return null;
+      if (Math.sign(bestArea) !== Math.sign(area)) { best[0].reverse(); best[1].reverse(); }
+      const f = fitPolyline(best[0], best[1], true, Object.assign({}, base, { err: base.err * S * S * RECON_ERR, lineErr: base.lineErr * S * S, smooth: base.smooth + RECON_SMOOTH, scale: S, roundMin: ROUND_MIN_COVERAGE, refine: null }));
+      const px = (v) => v / S + ox, py = (v) => v / S + oy;
+      return Object.assign({}, f, {
+        start: [px(f.start[0]), py(f.start[1])],
+        segs: f.segs.map((s) => s.l ? { l: [px(s.l[0]), py(s.l[1])] } : Object.assign({}, s, { c: s.c.map((v, i) => i % 2 ? py(v) : px(v)) }))
+      });
+    };
   }
 
   // ---------------- 6a. cutouts: shared boundary graph ----------------
@@ -2273,7 +2349,7 @@
           // v2: a loop that is entirely a small shape (one closed chain) gets the smoother fit
           let fitWith = (ch.closed && settings.small && Math.abs(area) / 2 < SMALL_AREA * settings.scale * settings.scale) ? settings.small : settings;
           if (settings.softness) fitWith = softer(fitWith, settings.softness(sidesOf(seq[0], seq[1])));
-          f = fitPolyline(pxs, pys, ch.closed, fitWith);
+          f = (ch.closed && settings.fine && settings.fine(pxs, pys, fitWith)) || fitPolyline(pxs, pys, ch.closed, fitWith);
           if (settings.curveRefine) { const sd = sidesOf(seq[0], seq[1]); f = settings.curveRefine(f, sd[0], sd[1]); }
           if (ch.closed) f = { start: f.start, segs: f.segs, closed: true };
           fitted.set(key, f);
@@ -2437,7 +2513,8 @@
         let f = fits.get(key);
         if (f) f = structuredClone(f);
         else {
-          f = fitPolyline(pxs, pys, true, (settings.small && Math.abs(area) / 2 < SMALL_AREA * settings.scale * settings.scale) ? settings.small : settings);
+          const fitWith = (settings.small && Math.abs(area) / 2 < SMALL_AREA * settings.scale * settings.scale) ? settings.small : settings;
+          f = (settings.fine && settings.fine(pxs, pys, fitWith)) || fitPolyline(pxs, pys, true, fitWith);
           if (settings.curveRefine) f = settings.curveRefine(f, 0, 0, labelAt);
           fits.set(key, structuredClone(f));
         }
@@ -2459,7 +2536,7 @@
     { minArea: 3, err: 0.55, smooth: 1 },
     { minArea: 1, err: 0.35, smooth: 1 }
   ];
-  const CORNER_DEG = [105, 75, 56, 42, 30];
+  const CORNER_DEG = [105, 75, 60, 42, 30];
   const RIGHT_ANGLE_DEG = 80;
   // straight / arc acceptance for a side between corners, in source pixels
   const RUN_LINE_TOL = 0.6, RUN_ARC_TOL = 0.55;
@@ -2489,14 +2566,18 @@
   function createSession(img) {
     const w = img.width, h = img.height, n = w * h;
     const data = img.data;
-    const quantCache = new Map();
+    // The last colour analysis, and the last one that chose its own colours. The editor sends the chosen
+    // colours back with every later change (opts.centers): those traces must reuse the first analysis,
+    // because assigning the pixels afresh to the same colours gives slightly different areas.
+    let quantLast = null, quantAuto = null;
     const blurInfo = measureBlur(data, w, h);
     let comp = null, queue = null, hiComp = null, hiQueue = null, reconCache = null;
 
     function quant(opts, say, recon) {
       const binFlag = opts.iconLogoMode !== false ? 1 : 0;
-      const key = (opts.unblend === false ? "nb:" : "") + (opts.centers ? "c:" + opts.centers.map((c) => c.map((v) => v.toFixed(2)).join(",")).join(";") : "k:" + (opts.colors | 0)) + ":b" + binFlag + ":r" + (recon ? 1 : 0);
-      if (quantCache.has(key)) return quantCache.get(key);
+      const keyFor = (centers) => (opts.unblend === false ? "nb:" : "") + (centers ? "c:" + centers.map((c) => c.map((v) => v.toFixed(2)).join(",")).join(";") : "k:" + (opts.colors | 0)) + ":b" + binFlag + ":r" + (recon ? 1 : 0);
+      const key = keyFor(opts.centers);
+      for (const q of [quantLast, quantAuto]) if (q && (q.key === key || q.centersKey === key)) return q;
       say(0.04, "Binarizing & smoothing edges…");
       let srcData = recon ? bilateralFilter(data, w, h, 2, 1.5, 28) : data;
       if (!img.__binarized && opts.iconLogoMode !== false) {
@@ -2557,12 +2638,18 @@
           edgeVote(labels, filtered, w, h, centers, 1);
         }
       }
-      const counts = new Array(centers.length).fill(0);
+      let counts = new Array(centers.length).fill(0);
       for (let i = 0; i < n; i++) if (labels[i] !== TRANSPARENT) counts[labels[i]]++;
-      const q = { centers, labels, counts, key };
-      quantCache.clear();
-      quantCache.set(key, q);
-      return q;
+      if (!opts.centers && counts.some((c) => !c) && counts.some((c) => c)) {
+        // colours that lost all their pixels in the clean-up
+        const keep = counts.map((_, j) => j).filter((j) => counts[j]), to = new Uint8Array(256).fill(TRANSPARENT);
+        keep.forEach((j, k) => { to[j] = k; });
+        for (let i = 0; i < n; i++) labels[i] = to[labels[i]];
+        centers = keep.map((j) => centers[j]); counts = keep.map((j) => counts[j]);
+      }
+      quantLast = { centers, labels, counts, key, centersKey: keyFor(centers) };
+      if (!opts.centers) quantAuto = quantLast;
+      return quantLast;
     }
 
     function trace(options, progress) {
@@ -2657,6 +2744,7 @@
       }
       if (S === 1 && subpixel) {
         settings.refine = settings.small.refine = makeRefiner(tl, data, w, h, colorOf, opts.subpixelMinRun || SUBPIXEL_MIN_RUN);
+        if (opts.fine !== false) settings.fine = makeFineFitter(tl, data, w, h, colorOf);
       }
       // icons under 100 px have too few anti-aliased pixels per curve: refining measured worse there
       if (subpixel && opts.curveRefine !== false && Math.max(w, h) >= CR_MIN_SIZE) settings.curveRefine = makeCurveRefiner(data, w, h, S, colorOf);
