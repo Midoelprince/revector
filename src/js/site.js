@@ -41,21 +41,6 @@
     });
   }
 
-  // ---- rotating words in the home eyebrow ----
-  const rots = $$(".rot[data-words]");
-  if (rots.length && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    // the real words stay in the heading; another word briefly shows over them now and then
-    let step = 0;
-    setInterval(() => {
-      const r = rots[step % rots.length], words = r.dataset.words.split("|");
-      const over = r.querySelector(".rot-over");
-      over.textContent = words[Math.floor(step / rots.length) % words.length];
-      r.classList.add("swap");
-      setTimeout(() => r.classList.remove("swap"), 1700);
-      step++;
-    }, 5200);
-  }
-
   // ---- theme switch: automatic (default, follows the system), then light, then dark ----
   const themeBtn = $("[data-theme-toggle]");
   if (themeBtn) {

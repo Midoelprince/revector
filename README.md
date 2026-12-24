@@ -52,7 +52,7 @@ Free · Offline · No account · No watermark</p>
 <table>
 <tr><td width="230">🎯 <b>Automatic tracing</b></td><td>Open a picture and the trace starts at once. Colours, detail and corners are chosen for you, and you can change them all.</td></tr>
 <tr><td width="230">⭕ <b>True shapes</b></td><td>Circles, ellipses, rectangles, rounded rectangles, polygons and stars come out as real geometry, not wobbly outlines.</td></tr>
-<tr><td width="230">🔍 <b>Small and blurry pictures</b></td><td>Pictures under 800 px are rebuilt at 4× before tracing, so pixel steps and soft halos turn into clean curves.</td></tr>
+<tr><td width="230">🔍 <b>Small and blurry pictures</b></td><td>Pictures under 800 px are rebuilt at 4× before tracing, so pixel steps and soft halos turn into clean curves. Small shapes inside a big picture get the same treatment.</td></tr>
 <tr><td width="230">🎨 <b>Palette editing</b></td><td>Recolour, merge, split or hide any colour, and remove the background with one click.</td></tr>
 <tr><td width="230">✂️ <b>Shape editing</b></td><td>Click shapes away, crop, add mirror symmetry, and set how sharp or round corners come out. Undo and redo with Ctrl+Z / Ctrl+Y.</td></tr>
 <tr><td width="230">👀 <b>Side-by-side check</b></td><td>Drag the divider between pixels and vectors, or switch to vectors only, pixels only or outlines.</td></tr>

@@ -37,7 +37,7 @@
     function exampleData(i) {
       if (!cache.has(i)) {
         // shown at 1600 px on the long side (sharp on large and high-DPI screens); traced from an
-        // 800 px copy, because tracing runs on the page thread and 1600 px takes about 2 s per picture
+        // 800 px copy, because tracing runs on the page thread and must not hold up the page
         const ex = EX.list[i], long = Math.max(ex.w, ex.h), canvas = EX.render(ex, SHOWCASE_SIZE / long);
         cache.set(i, { canvas, result: R.trace(imageDataOf(EX.render(ex, TRACE_SIZE / long)), { colors: 0, detail: 3, corners: 2, layering: "stacked" }) });
       }
@@ -221,14 +221,7 @@
         if (id !== st.job) return;
         if (resetPalette || !st.clusters) {
           st.clusters = result.clusters;
-          // one cell per color that survived; empty clusters ride along in the first cell
-          st.cells = [];
-          const used = result.clusters.map((c, i) => i).filter((i) => result.clusters[i].count > 0);
-          used.forEach((k) => st.cells.push({ members: [k], color: result.clusters[k].color, transparent: false }));
-          if (!st.cells.length) st.cells.push({ members: [0], color: result.clusters[0].color, transparent: false });
-          result.clusters.forEach((c, k) => { if (!c.count) st.cells[0].members.push(k); });
-          // groups of the first trace were cluster ids; trace again with the cell layout
-          if (used.length !== result.clusters.length) { run(false); return; }
+          st.cells = result.clusters.map((c, k) => ({ members: [k], color: c.color, transparent: false }));
         }
         progress.classList.remove("on");
         st.result = result; st.hidden = st.pendingHidden || new Set(); st.pendingHidden = null;
@@ -720,7 +713,6 @@
       else if (k === "edit") { st.edit = el.checked; render(); }
       else if (k === "strokes") { st.strokes = el.checked; render(); }
     }));
-
 
     // ---- editor panels: a tool list, each tool opens its own panel ----
     function showPanel(name) {
