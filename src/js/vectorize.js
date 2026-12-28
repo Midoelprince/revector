@@ -479,6 +479,216 @@
     return out;
   }
 
+  // ---------------- thin strokes (small pictures) ----------------
+  // A pixel map gives every pixel to one colour, so a stroke that covers less than half of its pixels
+  // vanishes: small lettering came out in pieces. This step draws the 4x map back at the picture's size,
+  // finds the pixels that do not match, and moves the border between their two colours until the drawing
+  // has the same share of each colour in every pixel as the picture.
+  //  THIN_MISS: difference in share that counts as not matching; THIN_NEAR: how far (px) the second colour
+  //  may be (a word that vanished whole has none near: then every colour is tried); THIN_GROW: pixels around the mismatch that are solved with it; THIN_ROUNDS: corrections.
+  const THIN_MISS = 0.22, THIN_NEAR = 4, THIN_GROW = 2, THIN_ROUNDS = 24;
+  // on blurred or noisy pictures the shares are not the drawing's, so they are left alone
+  const THIN_BLUR = 0.05, THIN_NOISE = 3;
+  // screen lettering has coloured rims (each third of a pixel is lit on its own), so mixtures may be further off
+  const THIN_FAR = 0.3;
+  // THIN_GROUP: least part of a group's mixed pixels that belongs to thin strokes. THIN_FAINT: a line that never
+  // covers this much of a pixel is a seam between two shapes, not a stroke.
+  // THIN_RUN: least number of touching pixels in one thin stroke, unless the whole shape is low or
+  // narrow, under THIN_LETTER px, like small lettering.
+  const THIN_GROUP = 0.05, THIN_FAINT = 0.4, THIN_RUN = 12, THIN_LETTER = 40;
+  // An outline with at least THIN_PART of its length in such pixels: the usual smoothing would close it up, and
+  // reading its position from single pixels (curveRefine) would narrow it. THIN_ERR: its fitting tolerance.
+  const THIN_PART = 0.4, THIN_SMOOTH = 3, THIN_ERR = 0.5;
+  // A colour found only in thin strokes was averaged from pixels mixed with the ground, so it is paler than the
+  // ink. Its purest pixels show the ink: the colour moves there, away from the ground. Changes centers in place.
+  const INK_EDGE = 0.9, INK_TOP = 0.05, INK_MIN = 1.04, INK_SAME = 400;
+  function deepenInk(labels, data, w, h, centers) {
+    const n = w * h, K = centers.length, total = new Array(K).fill(0), edge = new Array(K).fill(0), beside = centers.map(() => new Map());
+    for (let i = 0; i < n; i++) {
+      const l = labels[i], x = i % w, y = (i / w) | 0;
+      if (l === TRANSPARENT) continue;
+      let out = false;
+      for (let yy = Math.max(0, y - 1); yy <= Math.min(h - 1, y + 1); yy++) for (let xx = Math.max(0, x - 1); xx <= Math.min(w - 1, x + 1); xx++) {
+        const m = labels[yy * w + xx];
+        if (m === l) continue;
+        out = true;
+        beside[l].set(m, (beside[l].get(m) || 0) + 1);
+      }
+      total[l]++; if (out) edge[l]++;
+    }
+    const changed = new Set();
+    const old = centers.map((c) => c.slice());
+    for (let l = 0; l < K; l++) {
+      if (!total[l] || edge[l] < INK_EDGE * total[l]) continue;
+      const g = [...beside[l]].sort((a, b) => b[1] - a[1])[0][0];
+      if (g === TRANSPARENT || edge[g] >= INK_EDGE * total[g]) continue;
+      const a = old[g], d = [0, 1, 2].map((k) => old[l][k] - a[k]), dd = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], pure = [];
+      if (dd < 1600) continue;
+      for (let i = 0; i < n; i++) if (labels[i] === l && data[i * 4 + 3] > 250) {
+        const e = [0, 1, 2].map((k) => data[i * 4 + k] - a[k]), t = (e[0] * d[0] + e[1] * d[1] + e[2] * d[2]) / dd;
+        // another colour, not a purer mixture
+        if ((e[0] - t * d[0]) ** 2 + (e[1] - t * d[1]) ** 2 + (e[2] - t * d[2]) ** 2 < 0.02 * dd + 100) pure.push([t, i]);
+      }
+      pure.sort((p, q) => q[0] - p[0]);
+      const top = pure.slice(0, Math.max(3, Math.ceil(pure.length * INK_TOP)));
+      if (top.length < 3 || top.reduce((s, p) => s + p[0], 0) / top.length < INK_MIN) continue;
+      for (let k = 0; k < 3; k++) centers[l][k] = top.reduce((s, p) => s + data[p[1] * 4 + k], 0) / top.length;
+      changed.add(l);
+    }
+    return changed;
+  }
+
+  function matchThin(tl, labels, data, w, h, S, colorOf) {
+    const n = w * h, W = w * S, pal = new Map();
+    const col = (l) => { let c = pal.get(l); if (!c) { c = colorOf(l); pal.set(l, c); } return c; };
+    const share = (i, b) => { // share of label b in pixel i of the 4x map
+      let k = 0;
+      for (let y = 0, o = ((i / w) | 0) * S * W + (i % w) * S; y < S; y++, o += W) for (let x = 0; x < S; x++) if (tl[o + x] === b) k++;
+      return k / (S * S);
+    };
+    // a stroke is thin where a mixed pixel has no pure pixel of one of its two colours beside it: gives the
+    // largest share of that colour there, or 0 where the stroke is not thin
+    const thinAt = (i, a, b) => {
+      const x = i % w, y = (i / w) | 0;
+      let lo = 1, hi = 0;
+      for (let yy = Math.max(0, y - 1); yy <= Math.min(h - 1, y + 1); yy++) for (let xx = Math.max(0, x - 1); xx <= Math.min(w - 1, x + 1); xx++) {
+        const t = mixShare(premulAt(data, yy * w + xx), col(a), col(b), THIN_FAR);
+        if (t < 0) continue;
+        if (t < lo) lo = t; if (t > hi) hi = t;
+      }
+      return hi < 0.9 ? hi : lo > 0.1 ? 1 - lo : 0;
+    };
+    // pairs[i]: 1 + the two labels that pixel i is a mixture of; want[i]: share of the second one
+    const pairs = new Int32Array(n), want = new Float32Array(n);
+    let list = [];
+    const present = new Set(labels);
+    for (let i = 0; i < n; i++) {
+      const own = labels[i], p = premulAt(data, i), c0 = col(own);
+      if ((p[0] - c0[0]) ** 2 + (p[1] - c0[1]) ** 2 + (p[2] - c0[2]) ** 2 + (p[3] - c0[3]) ** 2 < 1600) continue;
+      const x = i % w, y = (i / w) | 0, tried = [own];
+      let best = -1, bt = 0, bd = Infinity;
+      const attempt = (l) => {
+        if (tried.includes(l)) return;
+        tried.push(l);
+        const c = col(l), t = mixShare(p, c0, c, THIN_FAR);
+        if (t < 0) return;
+        let d = 0;
+        for (let k = 0; k < 4; k++) d += (p[k] - c0[k] - t * (c[k] - c0[k])) ** 2;
+        if (d < bd) { bd = d; best = l; bt = t; }
+      };
+      for (let yy = Math.max(0, y - THIN_NEAR); yy <= Math.min(h - 1, y + THIN_NEAR); yy++) for (let xx = Math.max(0, x - THIN_NEAR); xx <= Math.min(w - 1, x + THIN_NEAR); xx++) attempt(labels[yy * w + xx]);
+      if (best < 0) present.forEach(attempt);
+      if (best < 0 || Math.abs(share(i, best) - bt) < THIN_MISS) continue;
+      const a = Math.min(own, best), b = Math.max(own, best);
+      pairs[i] = 1 + a * 256 + b; want[i] = best === b ? bt : 1 - bt; list.push(i);
+    }
+    if (!list.length) return null;
+    for (let g = 0, from = 0; g < THIN_GROW; g++) {
+      const end = list.length;
+      for (; from < end; from++) {
+        const i = list[from], x = i % w, y = (i / w) | 0, a = (pairs[i] - 1) >> 8, b = (pairs[i] - 1) & 255;
+        for (let yy = Math.max(0, y - 1); yy <= Math.min(h - 1, y + 1); yy++) for (let xx = Math.max(0, x - 1); xx <= Math.min(w - 1, x + 1); xx++) {
+          const j = yy * w + xx;
+          if (pairs[j] || (labels[j] !== a && labels[j] !== b)) continue;
+          const t = mixShare(premulAt(data, j), col(a), col(b), THIN_FAR);
+          if (t < 0) continue;
+          pairs[j] = pairs[i]; want[j] = t; list.push(j);
+        }
+      }
+    }
+    // whether the shape of colour l that a group belongs to is low or narrow, like a line of small lettering
+    const seen = new Int32Array(n);
+    let visit = 0;
+    const lettering = (group, l) => {
+      const todo = group.slice();
+      let x0 = w, x1 = 0, y0 = h, y1 = 0;
+      visit++;
+      for (const j of todo) seen[j] = visit;
+      for (let g = 0; g < todo.length; g++) {
+        const x = todo[g] % w, y = (todo[g] / w) | 0;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        if (Math.min(x1 - x0, y1 - y0) >= THIN_LETTER) return false;
+        for (let yy = Math.max(0, y - 1); yy <= Math.min(h - 1, y + 1); yy++) for (let xx = Math.max(0, x - 1); xx <= Math.min(w - 1, x + 1); xx++) {
+          const k = yy * w + xx;
+          if (seen[k] !== visit && labels[k] === l) { seen[k] = visit; todo.push(k); }
+        }
+      }
+      return true;
+    };
+    // ordinary borders are already good: keep only the groups of touching pixels that are mostly thin strokes
+    const keep = new Uint8Array(n), thinness = new Float32Array(n);
+    for (const i of list) if (want[i] > 0.1 && want[i] < 0.9) thinness[i] = thinAt(i, (pairs[i] - 1) >> 8, (pairs[i] - 1) & 255);
+    // the point of a star is thin too, but only over a few pixels
+    const met = new Uint8Array(n), short = new Uint8Array(n);
+    for (const i of list) if (thinness[i] && !met[i]) {
+      const run = [i];
+      met[i] = 1;
+      for (let g = 0; g < run.length; g++) {
+        const x = run[g] % w, y = (run[g] / w) | 0;
+        for (let yy = Math.max(0, y - 1); yy <= Math.min(h - 1, y + 1); yy++) for (let xx = Math.max(0, x - 1); xx <= Math.min(w - 1, x + 1); xx++) {
+          const k = yy * w + xx;
+          if (thinness[k] && !met[k]) { met[k] = 1; run.push(k); }
+        }
+      }
+      if (run.length < THIN_RUN) for (const j of run) short[j] = 1;
+    }
+    for (const i of list) if (!keep[i]) {
+      const group = [i];
+      let mixed = 0, slender = 0, long = 0, peak = 0;
+      keep[i] = 1;
+      for (let g = 0; g < group.length; g++) {
+        const j = group[g], x = j % w, y = (j / w) | 0;
+        if (want[j] > 0.1 && want[j] < 0.9) { mixed++; if (thinness[j]) { slender++; if (!short[j]) long++; } peak = Math.max(peak, thinness[j]); }
+        for (let yy = Math.max(0, y - 1); yy <= Math.min(h - 1, y + 1); yy++) for (let xx = Math.max(0, x - 1); xx <= Math.min(w - 1, x + 1); xx++) {
+          const k = yy * w + xx;
+          if (pairs[k] && !keep[k]) { keep[k] = 1; group.push(k); }
+        }
+      }
+      if (peak < THIN_FAINT || (long < THIN_GROUP * mixed && !(slender && (lettering(group, (pairs[i] - 1) >> 8) || lettering(group, (pairs[i] - 1) & 255))))) for (const j of group) pairs[j] = 0;
+    }
+    list = list.filter((i) => pairs[i]);
+    if (!list.length) return null;
+    // f: the share as a smooth field at 4x; the border is where it crosses one half
+    const m = list.length, SS = S * S, f = new Float32Array(m * SS), off = new Float32Array(n), at = [];
+    for (let s = 0; s < S; s++) { const u = (s + 0.5) / S - 0.5; at.push(u < 0 ? [-1, -u] : [1, u]); }
+    const spread = (value) => { // adds value(pixel, for pixel), interpolated between pixel centres
+      for (let q = 0; q < m; q++) {
+        const i = list[q], x = i % w, y = (i / w) | 0;
+        for (let sy = 0; sy < S; sy++) for (let sx = 0; sx < S; sx++) {
+          const [dx, fx] = at[sx], [dy, fy] = at[sy], jx = x + dx < 0 || x + dx >= w ? 0 : dx, jy = y + dy < 0 || y + dy >= h ? 0 : dy * w;
+          f[q * SS + sy * S + sx] += (value(i, i) * (1 - fx) + value(i + jx, i) * fx) * (1 - fy) + (value(i + jy, i) * (1 - fx) + value(i + jy + jx, i) * fx) * fy;
+        }
+      }
+    };
+    spread((j, i) => pairs[j] === pairs[i] ? want[j] : labels[j] === (pairs[i] - 1) >> 8 ? 0 : labels[j] === ((pairs[i] - 1) & 255) ? 1 : want[i]);
+    for (let r = 0; r < THIN_ROUNDS; r++) {
+      // a soft border first, then a sharper one: a stroke shared evenly by two pixels is flat at one half
+      const gain = 4 + 12 * r / THIN_ROUNDS;
+      for (let q = 0; q < m; q++) {
+        let s = 0;
+        for (let k = q * SS; k < (q + 1) * SS; k++) { const v = (f[k] - 0.5) * gain + 0.5; s += v < 0 ? 0 : v > 1 ? 1 : v; }
+        off[list[q]] = (want[list[q]] - s / SS) * 1.5 / gain; // a larger step swings back and forth
+      }
+      spread((j, i) => pairs[j] === pairs[i] ? off[j] : 0);
+    }
+    for (let q = 0; q < m; q++) {
+      const i = list[q], a = (pairs[i] - 1) >> 8, b = (pairs[i] - 1) & 255, o = ((i / w) | 0) * S * W + (i % w) * S;
+      for (let k = 0; k < SS; k++) { const c = o + ((k / S) | 0) * W + k % S; if (tl[c] === a || tl[c] === b) tl[c] = f[q * SS + k] > 0.5 ? b : a; }
+    }
+    // The result tells which share of an outline runs through thin strokes or next to them.
+    const slim = new Uint8Array(n);
+    for (const i of list) {
+      if (want[i] < 0.1 || want[i] > 0.9 || !thinAt(i, (pairs[i] - 1) >> 8, (pairs[i] - 1) & 255)) continue;
+      const x = i % w, y = (i / w) | 0, x0 = Math.max(0, x - 1), x1 = Math.min(w - 1, x + 1), y0 = Math.max(0, y - 1), y1 = Math.min(h - 1, y + 1);
+      for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) slim[yy * w + xx] = 1;
+    }
+    return (xs, ys) => {
+      let k = 0;
+      for (let i = 0; i < xs.length; i++) k += slim[Math.min(h - 1, (ys[i] / S) | 0) * w + Math.min(w - 1, (xs[i] / S) | 0)];
+      return k / xs.length;
+    };
+  }
+
   function scaleShapes(shapes, k) {
     const pt = (p) => [p[0] * k, p[1] * k];
     return shapes.map((s) => Object.assign({}, s, {
@@ -2059,7 +2269,8 @@
   // so soft edges against transparency work the same way.
   function premulAt(data, i) { const p = i * 4, a = data[p + 3] / 255; return [data[p] * a, data[p + 1] * a, data[p + 2] * a, data[p + 3]]; }
   // share of colour cb inside pixel colour p that otherwise belongs to ca, or -1 when unclear
-  function mixShare(p, ca, cb) {
+  // far: how far off the line between the two colours the pixel may be, as a share of their distance squared
+  function mixShare(p, ca, cb, far) {
     const d0 = cb[0] - ca[0], d1 = cb[1] - ca[1], d2 = cb[2] - ca[2], d3 = cb[3] - ca[3];
     const dd = d0 * d0 + d1 * d1 + d2 * d2 + d3 * d3;
     if (dd < 1600) return -1;
@@ -2067,7 +2278,7 @@
     const t = (e0 * d0 + e1 * d1 + e2 * d2 + e3 * d3) / dd;
     const r0 = e0 - t * d0, r1 = e1 - t * d1, r2 = e2 - t * d2, r3 = e3 - t * d3;
     // a pixel far off the line between the two colours is mixed with something else: skip it
-    if (r0 * r0 + r1 * r1 + r2 * r2 + r3 * r3 > 0.06 * dd + 900) return -1;
+    if (r0 * r0 + r1 * r1 + r2 * r2 + r3 * r3 > (far || 0.06) * dd + 900) return -1;
     return t < 0 ? 0 : t > 1 ? 1 : t;
   }
 
@@ -2457,9 +2668,11 @@
           else { pxs = new Float64Array(m + 1); pys = new Float64Array(m + 1); for (let i = 0; i <= m; i++) { pxs[i] = vx(seq[i]); pys[i] = vy(seq[i]); } }
           // v2: a loop that is entirely a small shape (one closed chain) gets the smoother fit
           let fitWith = (ch.closed && settings.small && Math.abs(area) / 2 < SMALL_AREA * settings.scale * settings.scale) ? settings.small : settings;
-          if (settings.softness) fitWith = softer(fitWith, settings.softness(sidesOf(seq[0], seq[1])));
+          const isThin = settings.thin && settings.thinShare(pxs, pys) >= THIN_PART;
+          if (isThin) fitWith = settings.thin;
+          else if (settings.softness) fitWith = softer(fitWith, settings.softness(sidesOf(seq[0], seq[1])));
           f = (ch.closed && settings.fine && settings.fine(pxs, pys, fitWith)) || fitPolyline(pxs, pys, ch.closed, fitWith, moved.get(seq[0]), moved.get(seq[m]));
-          if (settings.curveRefine) { const sd = sidesOf(seq[0], seq[1]); f = settings.curveRefine(f, sd[0], sd[1]); }
+          if (settings.curveRefine && !isThin) { const sd = sidesOf(seq[0], seq[1]); f = settings.curveRefine(f, sd[0], sd[1]); }
           if (ch.closed) f = { start: f.start, segs: f.segs, closed: true };
           fitted.set(key, f);
           nodes += f.segs.length;
@@ -2622,9 +2835,10 @@
         let f = fits.get(key);
         if (f) f = structuredClone(f);
         else {
-          const fitWith = (settings.small && Math.abs(area) / 2 < SMALL_AREA * settings.scale * settings.scale) ? settings.small : settings;
+          const isThin = settings.thin && settings.thinShare(pxs, pys) >= THIN_PART;
+          const fitWith = isThin ? settings.thin : (settings.small && Math.abs(area) / 2 < SMALL_AREA * settings.scale * settings.scale) ? settings.small : settings;
           f = (settings.fine && settings.fine(pxs, pys, fitWith)) || fitPolyline(pxs, pys, true, fitWith);
-          if (settings.curveRefine) f = settings.curveRefine(f, 0, 0, labelAt);
+          if (settings.curveRefine && !isThin) f = settings.curveRefine(f, 0, 0, labelAt);
           fits.set(key, structuredClone(f));
         }
         nodes += f.segs.length;
@@ -2751,6 +2965,17 @@
           edgeVote(labels, filtered, w, h, centers, 1);
         }
       }
+      if (recon && opts.thin !== false && !opts.centers && blurNow <= THIN_BLUR && blurInfo.noise <= THIN_NOISE) {
+        centers = centers.map((c) => c.slice());
+        const deeper = deepenInk(labels, data, w, h, centers);
+        if (autoPal) {
+          // several paler versions of one ink are now the same colour: join them
+          for (let j = 1; j < centers.length; j++) {
+            const q = centers.findIndex((c, k) => k < j && (deeper.has(k) || deeper.has(j)) && dist2(c, centers[j]) < INK_SAME);
+            if (q >= 0) for (let i = 0; i < n; i++) if (labels[i] === j) labels[i] = q;
+          }
+        }
+      }
       let counts = new Array(centers.length).fill(0);
       for (let i = 0; i < n; i++) if (labels[i] !== TRANSPARENT) counts[labels[i]]++;
       if (!opts.centers && counts.some((c) => !c) && counts.some((c) => c)) {
@@ -2804,19 +3029,20 @@
 
       const colorOf = (l) => l === TRANSPARENT || l === OUTSIDE || !gcolor[l] ? [0, 0, 0, 0] : [gcolor[l][0], gcolor[l][1], gcolor[l][2], 255];
       const subpixel = opts.subpixel !== false;
-      let tl = labels, tw = w, th = h, tc = comp, tq = queue;
+      let tl = labels, tw = w, th = h, tc = comp, tq = queue, thin = null;
       if (recon) {
         tw = w * S; th = h * S;
         if (!hiComp || hiComp.length !== tw * th) { hiComp = new Int32Array(tw * th); hiQueue = new Int32Array(tw * th); }
         tc = hiComp; tq = hiQueue; compReady = false;
         // the 4x map depends only on the source labels, so slider changes reuse it
         const reconKey = q.key + "|" + groupOf.join(",") + "|" + (stacked ? Array.from(transparent).join(",") : "") + "|" + det.minArea + "|" + subpixel;
-        if (reconCache && reconCache.key === reconKey) tl = reconCache.labels;
+        if (reconCache && reconCache.key === reconKey) { tl = reconCache.labels; thin = reconCache.thin; }
         else {
           say(0.34, "Reconstructing edges…");
           tl = reconstructLabels(labels, w, h, S, subpixel ? makeCoverage(labels, data, w, h, colorOf) : null);
+          if (subpixel && opts.thin !== false && blurAt <= THIN_BLUR && blurInfo.noise <= THIN_NOISE) thin = matchThin(tl, labels, data, w, h, S, colorOf);
           compReady = removeSpecks(tl, tw, th, (S * S) >> 1, tc, tq);
-          reconCache = { key: reconKey, labels: tl };
+          reconCache = { key: reconKey, labels: tl, thin };
         }
       }
 
@@ -2843,6 +3069,7 @@
       // a square tilted by under a degree has one stair step per side, which measured as a 1.6 px radius
       settings.roundMin = recon && subpixel ? ROUND_MIN_COVERAGE : 1.75;
       settings.small = { roundMin: settings.roundMin, __roundBlur: settings.__roundBlur, __primBlur: settings.__primBlur, blur: settings.blur, lineFirst: settings.lineFirst, err: settings.err * 2, lineErr: settings.lineErr * 2, smooth: settings.smooth + 1, cornerDeg: smallDeg, iconLogoMode: smoothMode, scale: S, shapes: settings.shapes, frame: settings.frame };
+      if (thin) { settings.thinShare = thin; settings.thin = Object.assign({}, settings, { smooth: THIN_SMOOTH, err: settings.err * THIN_ERR, lineErr: settings.lineErr * THIN_ERR }); }
       // Adaptive simplification: a border between two colours that barely differ is poorly pinned
       // down by the pixels (noise moves it about), so it gets up to 3x the fitting tolerance.
       if (opts.adaptive !== false) {
