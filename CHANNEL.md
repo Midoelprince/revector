@@ -89,3 +89,7 @@ Branch: `claude/grid-to-arc`. New visual identity chosen by the owner (Grid-to-A
 ### 2026-12-24 · Claude · Done
 Files: as claimed above
 Branch: `claude/grid-to-arc`. The new identity is in the site, the editor, the Windows icon and both README files. `docs/img/before-after.png` is replaced by `docs/img/hero-*.png`. Claim released.
+
+### 2026-12-28 · Claude · Claim and Done
+Files: `src/js/vectorize.js`, `scripts/bench.mjs`, `scripts/bench-page.js`, `scripts/bench-baseline.json`, `CHANNEL.md`
+Branch: `claude/thin-strokes`. In pictures under 800 px, strokes thinner than a pixel (small lettering) are kept whole, and pale lettering gets its real ink colour. New `text` suite in `npm run bench`. Examples take about 20-25% longer. Not solved: small lettering in pictures of 800 px and over, and lettering whose colour is too rare for the automatic palette (both as in 4.0.0). Claim released.

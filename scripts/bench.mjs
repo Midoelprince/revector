@@ -83,6 +83,7 @@ try {
   const small = await run("small", "__bench({ scale: 3, K: 4 })");
   const degraded = await run("degraded", "__degraded(Revector)");
   const tiny = await run("tiny", "__tiny(Revector)");
+  const text = await run("text", "__text(Revector)");
   const shapes = await run("shapes", "({ large: __shapeTest(Revector, 900), small: __shapeTest(Revector, 220) })");
   const sign = await run("sign", "__signSuite(Revector)");
 
@@ -98,11 +99,11 @@ try {
   }
   const strip = (t) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== "ms"));
   const suites = {
-    big: strip(big.total), small: strip(small.total), degraded: degraded.total, tiny: tiny.total,
+    big: strip(big.total), small: strip(small.total), degraded: degraded.total, tiny: tiny.total, text: text.total,
     shapes: { wrong, freeLines },
     sign: { wobble: sign.wobble, bias: sign.bias, err: sign.err, bad: sign.bad, nodes: sign.nodes }
   };
-  const result = { date: new Date().toISOString().slice(0, 10), suites, rows: { big: big.rows, small: small.rows, degraded: degraded.rows, tiny: tiny.rows }, shapesWrong: wrongList };
+  const result = { date: new Date().toISOString().slice(0, 10), suites, rows: { big: big.rows, small: small.rows, degraded: degraded.rows, tiny: tiny.rows, text: text.rows }, shapesWrong: wrongList };
   fs.writeFileSync(resultFile, JSON.stringify(result, null, 2) + "\n");
 
   if (update || !fs.existsSync(baselineFile)) {
