@@ -10,7 +10,7 @@
           <div class="dropzone-main">
             <span class="dropzone-icon" aria-hidden="true"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 18V4.5M8 9.5 13 4.5 18 9.5M6 21.5h14"/></svg></span>
             <div class="dropzone-text">
-              <p class="dropzone-title">Drop a picture here</p>
+              <p class="dropzone-title">Drop one or more pictures here</p>
               <p class="dropzone-hint">or paste it with <span class="key"><span class="ctl-key">Ctrl</span> + V</span></p>
             </div>
             <button type="button" class="btn btn-primary btn-lg" data-pick>Open picture</button>
@@ -18,7 +18,7 @@
           <p class="dropzone-status" role="status"></p>
           <p class="dropzone-formats">Opens PNG · JPG · GIF · BMP · WebP. Saves SVG · PDF · EPS · DXF · PNG</p>
         </div>
-        <label class="visually-hidden"><span>Choose a picture file</span><input tabindex="-1" id="file-input" type="file" accept="image/*"></label>
+        <label class="visually-hidden"><span>Choose a picture file</span><input tabindex="-1" id="file-input" type="file" accept="image/*" multiple></label>
       </div>
       <div class="hero-notes">
         <p>Free and open source. Your pictures never leave this computer.</p>
@@ -295,4 +295,19 @@
   <div class="app-dialog" data-dialog="network" hidden><div class="box"><h3>Tracing on this page</h3><p>The tracing helper couldn't be loaded, so tracing continues on this page instead. It may be a little slower.</p><button type="button" class="btn btn-dark" data-dialog-close>OK</button></div></div>
   <div class="app-dialog" data-dialog="fatal" hidden><div class="box"><svg class="dialog-art" viewBox="0 0 96 56" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M8 44C16 22 26 14 40 14M56 14c14 0 24 8 32 30"/><path d="M48 4v6M42 28l2-5M54 28l-2-5" stroke="var(--spark)"/><path d="M5 41h6v6H5zM85 41h6v6h-6zM37 11h6v6h-6zM53 11h6v6h-6z" fill="var(--surface)"/></svg><h3>This picture didn't trace</h3><p>Something went wrong while tracing this picture. Try a different picture or reload the page.</p><button type="button" class="btn btn-dark" data-dialog-close>OK</button></div></div>
   <div class="app-dialog" data-dialog="error" hidden><div class="box"><svg class="dialog-art" viewBox="0 0 96 56" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M8 44C16 22 26 14 40 14M56 14c14 0 24 8 32 30"/><path d="M48 4v6M42 28l2-5M54 28l-2-5" stroke="var(--spark)"/><path d="M5 41h6v6H5zM85 41h6v6h-6zM37 11h6v6h-6zM53 11h6v6h-6z" fill="var(--surface)"/></svg><h3>Error</h3><p data-error-text>Sorry, that picture couldn't be traced.</p><button type="button" class="btn btn-dark" data-dialog-close>OK</button></div></div>
+</div>
+
+<div class="app batch" id="batch" role="dialog" aria-modal="true" aria-labelledby="batch-title" hidden>
+  <div class="app-bar">
+    <h2 id="batch-title" data-batch-title tabindex="-1">Convert several pictures</h2>
+    <button type="button" class="btn btn-outline" data-pick>Add pictures</button>
+    <button type="button" class="app-close" data-batch-close aria-label="Close"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M3 3l10 10M13 3 3 13" stroke="#101d1a" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  </div>
+  <ul class="batch-list" data-batch-list></ul>
+  <div class="batch-foot">
+    <span role="status" data-batch-status></span>
+    <label><span>Number of colors</span> <select data-batch-colors><option value="0">Auto</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="8">8</option><option value="10">10</option><option value="12">12</option><option value="16">16</option><option value="24">24</option></select></label>
+    <label><span>File format</span> <select data-dl-format><option value="eps" selected>EPS – Illustrator</option><option value="svg">SVG</option><option value="pdf">PDF</option><option value="dxf">DXF</option><option value="png">PNG</option></select></label>
+    <button type="button" class="btn btn-primary" data-batch-save disabled>Save all as ZIP</button>
+  </div>
 </div>

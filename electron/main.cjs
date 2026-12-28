@@ -174,7 +174,8 @@ const FILE_TYPES = {
   ".pdf": "PDF document",
   ".eps": "EPS file",
   ".dxf": "DXF drawing",
-  ".png": "PNG image"
+  ".png": "PNG image",
+  ".zip": "ZIP archive"
 };
 
 // The Save dialog opens in the folder used last time (kept between launches).

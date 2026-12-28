@@ -40,8 +40,11 @@
   const LIN = new Float64Array(256);
   for (let i = 0; i < 256; i++) { const c = i / 255; LIN[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
   function lin(v) { v = v < 0 ? 0 : v > 255 ? 255 : v; const i = v | 0; return i >= 255 ? LIN[255] : LIN[i] + (LIN[i + 1] - LIN[i]) * (v - i); }
+  // Added to the light before the cube root, like the glare of a real screen. Without it OKLab puts black and
+  // RGB 3,3,3 as far apart as two clear greys, so the JPEG noise inside a black shape became colours of its own.
+  const GLARE = 0.006;
   function oklab(c) {
-    const r = lin(c[0]), g = lin(c[1]), b = lin(c[2]);
+    const r = lin(c[0]) + GLARE, g = lin(c[1]) + GLARE, b = lin(c[2]) + GLARE;
     const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
     const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
     const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
