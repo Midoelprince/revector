@@ -44,5 +44,18 @@ for (const size of [200, 1000]) for (const layering of ["cutouts", "stacked"]) f
   const lost = [[0, 0], [size, 0], [size, size], [0, size]].filter(([x, y]) => !paths.includes(`L${x} ${y}`));
   if (lost.length) { bad++; console.log(`${size}px ${layering} corners ${corners}: lost the picture corner ${lost.join(" and ")}`); }
 }
+// a black drawing saved as JPEG: its black drifts by a few levels, but it is one colour
+{
+  runs++;
+  const drift = (x, y) => Math.round(7 + 3 * Math.sin(x / 23) * Math.cos(y / 31));
+  const r = R.trace(picture(400, 400, (x, y) => (x - 200) ** 2 + (y - 200) ** 2 < 150 ** 2 ? [drift(x, y), drift(x, y), drift(x, y) + 2, 255] : [255, 255, 255, 255]), {});
+  if (r.clusters.length !== 2) { bad++; console.log("uneven black: " + r.clusters.map((c) => c.color).join(" ") + ", expected 2 colours"); }
+}
+// near-black paints that differ on purpose stay apart
+{
+  runs++;
+  const r = R.trace(picture(400, 400, (x, y) => y < 100 ? [255, 255, 255, 255] : x < 200 ? [0, 0, 0, 255] : [24, 24, 24, 255]), {});
+  if (r.clusters.length !== 3) { bad++; console.log("black next to #181818: " + r.clusters.map((c) => c.color).join(" ") + ", expected 3 colours"); }
+}
 console.log(`${bad ? "FAIL" : "PASS"}: ${runs - bad}/${runs}`);
 process.exitCode = bad ? 1 : 0;
