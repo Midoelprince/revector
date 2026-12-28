@@ -239,6 +239,8 @@
   // Next to a border the field takes its value from the anti-aliasing (makeCoverage), so the border
   // keeps its sub-pixel position instead of snapping to the pixel grid.
   const RECON_MAX = 800, RECON_SCALE = 4;
+  // larger pictures take the 4x path too when they hold this many small letters, up to this many pixels
+  const RECON_THIN_MIN = 6, RECON_THIN_MAX = 2.1e6;
   // Straight pixel runs at least this long get their edge placed from the anti-aliasing (shorter
   // runs belong to slanted or curved edges, where the run midpoints already sit on the edge).
   const SUBPIXEL_MIN_RUN = 5;
@@ -538,7 +540,127 @@
     return changed;
   }
 
-  function matchThin(tl, labels, data, w, h, S, colorOf) {
+  // Lettering has one ink on one ground, but each of its mixed pixels alone may fit other colours as well.
+  // For every small shape that lies wholly on one ground colour: the direction its pixels take away from the
+  // ground gives the ink, a palette colour or (add) a new one. Labels follow it.
+  // For the pixels of shapes as small as body text pairs[i] is
+  // 1 + ground * 256 + ink (a hairline seam between two shapes is too faint for that); letters counts those
+  // that are largely soft edge.
+  const LET_PURE = 100, LET_GROUND = 400, LET_FAR = 1600, LET_OFF = 14, LET_SPREAD = 0.02, LET_MIN = 24, LET_LOW = 24, LET_CRISP = 0.25, LET_SOFT = 0.35, LET_DEEP = 0.6, LET_OVER = 1.08;
+  function letterInk(labels, data, w, h, centers, add) {
+    const n = w * h, pure = new Uint8Array(n).fill(TRANSPARENT), ground = new Uint8Array(n), seen = new Uint8Array(n), stack = new Int32Array(n);
+    const off = (i, c) => (data[i * 4] - c[0]) ** 2 + (data[i * 4 + 1] - c[1]) ** 2 + (data[i * 4 + 2] - c[2]) ** 2;
+    for (let i = 0; i < n; i++) if (data[i * 4 + 3] > 250) for (let l = 0; l < centers.length; l++) if (off(i, centers[l]) < LET_PURE) { pure[i] = l; break; }
+    for (let i = 0; i < n; i++) if (!seen[i] && pure[i] !== TRANSPARENT) {
+      const l = pure[i];
+      let top = 0, len = 0;
+      stack[len++] = i; seen[i] = 1;
+      while (top < len) {
+        const j = stack[top++], x = j % w;
+        if (x > 0 && !seen[j - 1] && pure[j - 1] === l) { seen[j - 1] = 1; stack[len++] = j - 1; }
+        if (x < w - 1 && !seen[j + 1] && pure[j + 1] === l) { seen[j + 1] = 1; stack[len++] = j + 1; }
+        if (j >= w && !seen[j - w] && pure[j - w] === l) { seen[j - w] = 1; stack[len++] = j - w; }
+        if (j < n - w && !seen[j + w] && pure[j + w] === l) { seen[j + w] = 1; stack[len++] = j + w; }
+      }
+      if (len >= LET_GROUND) for (let q = 0; q < len; q++) ground[stack[q]] = 1;
+    }
+    const flat = new Uint32Array(256);
+    for (let i = 0; i < n - w; i++) if (i % w < w - 1 && pure[i] === pure[i + 1] && pure[i] === pure[i + w] && pure[i] === pure[i + w + 1]) flat[pure[i]]++;
+    const blobs = [];
+    seen.fill(0);
+    for (let i = 0; i < n; i++) if (!seen[i] && !ground[i]) {
+      let top = 0, len = 0, g = -1, ok = true, x0 = w, x1 = 0, y0 = h, y1 = 0;
+      stack[len++] = i; seen[i] = 1;
+      while (top < len) {
+        const j = stack[top++], x = j % w, y = (j / w) | 0;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        if (data[j * 4 + 3] <= 250) ok = false;
+        for (let yy = Math.max(0, y - 1); yy <= Math.min(h - 1, y + 1); yy++) for (let xx = Math.max(0, x - 1); xx <= Math.min(w - 1, x + 1); xx++) {
+          const k = yy * w + xx;
+          if (ground[k]) { if (g < 0) g = pure[k]; else if (g !== pure[k]) ok = false; }
+          else if (!seen[k]) { seen[k] = 1; stack[len++] = k; }
+        }
+      }
+      if (!ok || g < 0 || Math.min(x1 - x0, y1 - y0) >= THIN_LETTER) continue;
+      const list = stack.slice(0, len), a = centers[g], sum = [0, 0, 0];
+      let far = 0, all = 0;
+      for (const j of list) {
+        const e = [data[j * 4] - a[0], data[j * 4 + 1] - a[1], data[j * 4 + 2] - a[2]], d = e[0] * e[0] + e[1] * e[1] + e[2] * e[2];
+        if (d > far) far = d;
+        all += d;
+        for (let k = 0; k < 3; k++) sum[k] += e[k];
+      }
+      const size = Math.hypot(sum[0], sum[1], sum[2]);
+      if (far < LET_FAR || !size) continue;
+      const u = sum.map((v) => v / size);
+      // Colour off the line from ground to ink is a second ink, unless it cancels out over three pixels of a row:
+      // the left and right fringes of screen text (ClearType) have opposite colours.
+      let stray = 0;
+      for (const j of list) {
+        const e = [0, 0, 0], x = j % w;
+        for (let i = x ? j - 1 : j; i <= (x < w - 1 ? j + 1 : j); i++) if (!ground[i]) for (let k = 0; k < 3; k++) e[k] += (data[i * 4 + k] - a[k]) / 3;
+        stray += e[0] * e[0] + e[1] * e[1] + e[2] * e[2] - (e[0] * u[0] + e[1] * u[1] + e[2] * u[2]) ** 2;
+      }
+      if (stray > LET_SPREAD * all + 4 * len) continue;
+      blobs.push({ list, low: Math.min(x1 - x0, y1 - y0) + 1, g, u, far: Math.sqrt(far), ink: -1 });
+    }
+    // how far the ink of a shape is from the line between its ground and a colour, or Infinity
+    const miss = (b, c) => {
+      const a = centers[b.g], d = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], len = Math.hypot(d[0], d[1], d[2]), t = d[0] * b.u[0] + d[1] * b.u[1] + d[2] * b.u[2];
+      return len * len < LET_FAR || t <= 0 || b.far > len * LET_OVER + 4 ? Infinity : b.far * Math.sqrt(Math.max(0, 1 - (t / len) ** 2));
+    };
+    const choose = (b) => {
+      let best = LET_OFF;
+      centers.forEach((c, l) => { const d = l === b.g ? Infinity : miss(b, c); if (d < best) { best = d; b.ink = l; } });
+      // a colour that never fills 2 x 2 pixels may be a pale version of a deeper ink in the same direction
+      if (b.ink >= 0 && !flat[b.ink]) {
+        const a = centers[b.g];
+        let deep = dist2(a, centers[b.ink]);
+        centers.forEach((c, l) => { if (l !== b.g && miss(b, c) < LET_OFF && dist2(a, c) > deep) { deep = dist2(a, c); b.ink = l; } });
+      }
+    };
+    blobs.forEach(choose);
+    if (add) for (;;) {
+      // the deepest shape without an ink speaks for all shapes in its direction
+      const left = blobs.filter((b) => b.ink < 0).sort((p, q) => q.far - p.far);
+      let found = false;
+      for (const b of left) {
+        if (centers.length >= 32) break;
+        const a = centers[b.g], tip = a.map((v, k) => v + b.u[k] * b.far), same = left.filter((o) => o.g === b.g && miss(o, tip) < LET_OFF), px = [];
+        for (const o of same) for (const j of o.list) { const t = (data[j * 4] - a[0]) * b.u[0] + (data[j * 4 + 1] - a[1]) * b.u[1] + (data[j * 4 + 2] - a[2]) * b.u[2]; if (t > b.far / 2) px.push([t, j]); }
+        if (px.length < LET_MIN) continue;
+        px.sort((p, q) => q[0] - p[0]);
+        const top = px.slice(0, Math.max(3, Math.ceil(px.length * INK_TOP)));
+        const ink = [0, 1, 2].map((k) => top.reduce((s, p) => s + data[p[1] * 4 + k], 0) / top.length);
+        let l = centers.findIndex((c, k) => k !== b.g && dist2(c, ink) < INK_SAME);
+        if (l < 0) l = centers.push(ink) - 1;
+        for (const o of same) o.ink = l;
+        found = true;
+        break;
+      }
+      if (!found) break;
+    }
+    const pairs = new Uint16Array(n);
+    let letters = 0;
+    for (const b of blobs) if (b.ink >= 0) {
+      const a = centers[b.g], c = centers[b.ink], d = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], dd = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+      let soft = 0;
+      const share = (j) => ((data[j * 4] - a[0]) * d[0] + (data[j * 4 + 1] - a[1]) * d[1] + (data[j * 4 + 2] - a[2]) * d[2]) / dd;
+      const wrong = b.list.some((j) => labels[j] !== b.g && labels[j] !== b.ink);
+      for (const j of b.list) {
+        const t = share(j);
+        if (wrong) labels[j] = t > 0.5 ? b.ink : b.g;
+        if (t < 0.9) soft++;
+      }
+      if (b.low >= LET_LOW || soft < LET_CRISP * b.list.length || b.far <= LET_DEEP * Math.sqrt(dd)) continue;
+      if (soft > LET_SOFT * b.list.length) letters++;
+      for (const j of b.list) pairs[j] = 1 + b.g * 256 + b.ink;
+    }
+    return { pairs, letters };
+  }
+
+  // known: the ground and ink of the pixels of lettering, see letterInk
+  function matchThin(tl, labels, known, data, w, h, S, colorOf) {
     const n = w * h, W = w * S, pal = new Map();
     const col = (l) => { let c = pal.get(l); if (!c) { c = colorOf(l); pal.set(l, c); } return c; };
     const share = (i, b) => { // share of label b in pixel i of the 4x map
@@ -563,7 +685,14 @@
     let list = [];
     const present = new Set(labels);
     for (let i = 0; i < n; i++) {
-      const own = labels[i], p = premulAt(data, i), c0 = col(own);
+      const p = premulAt(data, i);
+      if (known[i]) {
+        const g = (known[i] - 1) >> 8, l = (known[i] - 1) & 255, t = mixShare(p, col(g), col(l), THIN_FAR);
+        if (t < 0 || Math.abs(share(i, l) - t) < THIN_MISS) continue;
+        pairs[i] = 1 + Math.min(g, l) * 256 + Math.max(g, l); want[i] = l > g ? t : 1 - t; list.push(i);
+        continue;
+      }
+      const own = labels[i], c0 = col(own);
       if ((p[0] - c0[0]) ** 2 + (p[1] - c0[1]) ** 2 + (p[2] - c0[2]) ** 2 + (p[3] - c0[3]) ** 2 < 1600) continue;
       const x = i % w, y = (i / w) | 0, tried = [own];
       let best = -1, bt = 0, bd = Infinity;
@@ -589,7 +718,7 @@
         const i = list[from], x = i % w, y = (i / w) | 0, a = (pairs[i] - 1) >> 8, b = (pairs[i] - 1) & 255;
         for (let yy = Math.max(0, y - 1); yy <= Math.min(h - 1, y + 1); yy++) for (let xx = Math.max(0, x - 1); xx <= Math.min(w - 1, x + 1); xx++) {
           const j = yy * w + xx;
-          if (pairs[j] || (labels[j] !== a && labels[j] !== b)) continue;
+          if (pairs[j] || (labels[j] !== a && labels[j] !== b && !known[j])) continue;
           const t = mixShare(premulAt(data, j), col(a), col(b), THIN_FAR);
           if (t < 0) continue;
           pairs[j] = pairs[i]; want[j] = t; list.push(j);
@@ -634,29 +763,35 @@
     }
     for (const i of list) if (!keep[i]) {
       const group = [i];
-      let mixed = 0, slender = 0, long = 0, peak = 0;
+      let mixed = 0, slender = 0, long = 0, peak = 0, letter = false;
       keep[i] = 1;
       for (let g = 0; g < group.length; g++) {
         const j = group[g], x = j % w, y = (j / w) | 0;
+        if (known[j]) letter = true;
         if (want[j] > 0.1 && want[j] < 0.9) { mixed++; if (thinness[j]) { slender++; if (!short[j]) long++; } peak = Math.max(peak, thinness[j]); }
         for (let yy = Math.max(0, y - 1); yy <= Math.min(h - 1, y + 1); yy++) for (let xx = Math.max(0, x - 1); xx <= Math.min(w - 1, x + 1); xx++) {
           const k = yy * w + xx;
           if (pairs[k] && !keep[k]) { keep[k] = 1; group.push(k); }
         }
       }
-      if (peak < THIN_FAINT || (long < THIN_GROUP * mixed && !(slender && (lettering(group, (pairs[i] - 1) >> 8) || lettering(group, (pairs[i] - 1) & 255))))) for (const j of group) pairs[j] = 0;
+      if (!letter && (peak < THIN_FAINT || (long < THIN_GROUP * mixed && !(slender && (lettering(group, (pairs[i] - 1) >> 8) || lettering(group, (pairs[i] - 1) & 255)))))) for (const j of group) pairs[j] = 0;
     }
     list = list.filter((i) => pairs[i]);
     if (!list.length) return null;
     // f: the share as a smooth field at 4x; the border is where it crosses one half
     const m = list.length, SS = S * S, f = new Float32Array(m * SS), off = new Float32Array(n), at = [];
     for (let s = 0; s < S; s++) { const u = (s + 0.5) / S - 0.5; at.push(u < 0 ? [-1, -u] : [1, u]); }
+    const v9 = new Float64Array(9);
     const spread = (value) => { // adds value(pixel, for pixel), interpolated between pixel centres
       for (let q = 0; q < m; q++) {
         const i = list[q], x = i % w, y = (i / w) | 0;
-        for (let sy = 0; sy < S; sy++) for (let sx = 0; sx < S; sx++) {
-          const [dx, fx] = at[sx], [dy, fy] = at[sy], jx = x + dx < 0 || x + dx >= w ? 0 : dx, jy = y + dy < 0 || y + dy >= h ? 0 : dy * w;
-          f[q * SS + sy * S + sx] += (value(i, i) * (1 - fx) + value(i + jx, i) * fx) * (1 - fy) + (value(i + jy, i) * (1 - fx) + value(i + jy + jx, i) * fx) * fy;
+        for (let k = 0; k < 9; k++) { // the pixel and its 8 neighbours; past the picture's edge, the nearest pixel
+          const dx = k % 3 - 1, dy = ((k / 3) | 0) - 1;
+          v9[k] = value(i + (x + dx < 0 || x + dx >= w ? 0 : dx) + (y + dy < 0 || y + dy >= h ? 0 : dy * w), i);
+        }
+        for (let sy = 0, o = q * SS; sy < S; sy++) for (let sx = 0; sx < S; sx++) {
+          const dx = at[sx][0], fx = at[sx][1], dy = at[sy][0] * 3, fy = at[sy][1];
+          f[o++] += (v9[4] * (1 - fx) + v9[4 + dx] * fx) * (1 - fy) + (v9[4 + dy] * (1 - fx) + v9[4 + dy + dx] * fx) * fy;
         }
       }
     };
@@ -1702,7 +1837,8 @@
   // Distance from (x, y) to a rounded rectangle centred at the origin, axis-aligned in its own frame.
   function roundRectDist(x, y, hw, hh, r) {
     const qx = Math.abs(x) - hw + r, qy = Math.abs(y) - hh + r;
-    return Math.abs(Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r);
+    // Math.hypot is slow and only needed past a corner
+    return Math.abs((qx > 0 && qy > 0 ? Math.hypot(qx, qy) : Math.max(qx, qy)) - r);
   }
   function ellipseDist(u, v, a, b) {
     const rho = Math.hypot(u / a, v / b);
@@ -2965,6 +3101,7 @@
           edgeVote(labels, filtered, w, h, centers, 1);
         }
       }
+      let known = null;
       if (recon && opts.thin !== false && !opts.centers && blurNow <= THIN_BLUR && blurInfo.noise <= THIN_NOISE) {
         centers = centers.map((c) => c.slice());
         const deeper = deepenInk(labels, data, w, h, centers);
@@ -2975,23 +3112,44 @@
             if (q >= 0) for (let i = 0; i < n; i++) if (labels[i] === j) labels[i] = q;
           }
         }
+        known = letterInk(labels, data, w, h, centers, autoPal).pairs;
       }
       let counts = new Array(centers.length).fill(0);
+      if (known) for (let i = 0; i < n; i++) if (known[i]) counts[(known[i] - 1) & 255] += 1e-6; // lettering too faint to own a pixel keeps its ink
       for (let i = 0; i < n; i++) if (labels[i] !== TRANSPARENT) counts[labels[i]]++;
       if (!opts.centers && counts.some((c) => !c) && counts.some((c) => c)) {
         // colours that lost all their pixels in the clean-up
         const keep = counts.map((_, j) => j).filter((j) => counts[j]), to = new Uint8Array(256).fill(TRANSPARENT);
         keep.forEach((j, k) => { to[j] = k; });
         for (let i = 0; i < n; i++) labels[i] = to[labels[i]];
+        if (known) for (let i = 0; i < n; i++) if (known[i]) known[i] = 1 + to[(known[i] - 1) >> 8] * 256 + to[(known[i] - 1) & 255];
         centers = keep.map((j) => centers[j]); counts = keep.map((j) => counts[j]);
       }
-      return quantLast = { centers, labels, counts, key, centersKey: keyFor(centers) };
+      counts = counts.map(Math.round);
+      return quantLast = { centers, labels, counts, known, key, centersKey: keyFor(centers) };
+    }
+
+    // A picture of RECON_MAX or more is traced at its own size, which breaks strokes thinner than a pixel; one
+    // with such lettering goes through the slower 4x path too. Decided once per picture, with automatic
+    // colours, so that changing a setting never switches the method.
+    let thinFound = null;
+    function hasThin(say) {
+      if (thinFound === null) {
+        thinFound = false;
+        if (n <= RECON_THIN_MAX && blurInfo.blur <= THIN_BLUR && blurInfo.noise <= THIN_NOISE) {
+          const q = quant({ colors: 0, iconLogoMode: false }, say, false);
+          thinFound = letterInk(q.labels.slice(), data, w, h, q.centers.map((c) => c.slice()), true).letters >= RECON_THIN_MIN;
+          // the 4x path needs about 9 bytes for each of its pixels: without that memory, stay on the plain one
+          if (thinFound) try { hiComp = new Int32Array(n * RECON_SCALE ** 2); hiQueue = new Int32Array(n * RECON_SCALE ** 2); } catch (e) { hiComp = hiQueue = null; thinFound = false; }
+        }
+      }
+      return thinFound;
     }
 
     function trace(options, progress) {
       const opts = Object.assign({ colors: 0, detail: 2, corners: 2, layering: "cutouts", iconLogoMode: false, reconstruct: true, shapes: true, gradients: true, groups: null, transparent: [] }, options || {});
       const say = progress || function () {};
-      const recon = opts.reconstruct !== false && Math.max(w, h) < RECON_MAX && w > 1 && h > 1;
+      const recon = opts.reconstruct !== false && w > 1 && h > 1 && (Math.max(w, h) < RECON_MAX || (opts.thin !== false && hasThin(say)));
       const S = recon ? RECON_SCALE : 1;
       const q = quant(opts, say, recon);
       const K = q.centers.length;
@@ -3040,7 +3198,11 @@
         else {
           say(0.34, "Reconstructing edges…");
           tl = reconstructLabels(labels, w, h, S, subpixel ? makeCoverage(labels, data, w, h, colorOf) : null);
-          if (subpixel && opts.thin !== false && blurAt <= THIN_BLUR && blurInfo.noise <= THIN_NOISE) thin = matchThin(tl, labels, data, w, h, S, colorOf);
+          if (subpixel && opts.thin !== false && blurAt <= THIN_BLUR && blurInfo.noise <= THIN_NOISE) {
+            const known = new Int32Array(n);
+            if (q.known) for (let i = 0; i < n; i++) if (q.known[i]) { const a = drawn[(q.known[i] - 1) >> 8], b = drawn[(q.known[i] - 1) & 255]; if (a !== b) known[i] = 1 + a * 256 + b; }
+            thin = matchThin(tl, labels, known, data, w, h, S, colorOf);
+          }
           compReady = removeSpecks(tl, tw, th, (S * S) >> 1, tc, tq);
           reconCache = { key: reconKey, labels: tl, thin };
         }

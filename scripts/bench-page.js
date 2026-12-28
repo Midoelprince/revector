@@ -84,14 +84,16 @@
   // small lettering: the strokes are thinner than a pixel
   const TEXTS = [["Baghdad Kitchen 1987", "22px Georgia"], ["Fresh food every day, open until midnight", "13px Arial"], ["مطعم بغداد للمشويات", "20px Arial"], ["Est. 1987 & Sons", "italic 16px Georgia"], ["www.example.com", "11px Arial"]];
   window.__text = async function (R, opts) {
-    const K = 8, W = 280, H = 40, rows = [];
-    for (const [ink, paper] of [["#7a1020", "#ffffff"], ["#f4ead5", "#1d3557"]]) for (const [text, font] of TEXTS) {
+    const K = 8, H = 40, rows = [], jobs = [["#7a1020", "#ffffff"], ["#f4ead5", "#1d3557"]].flatMap(([ink, paper]) => TEXTS.map(([text, font]) => [ink, paper, text, font, 280]));
+    // from 800 px on, pictures take another path
+    jobs.push(["#7a1020", "#ffffff", TEXTS[1][0], TEXTS[1][1], 900]);
+    for (const [ink, paper, text, font, W] of jobs) {
       const draw = (k) => { const c = canvas(W * k, H * k), x = c.getContext("2d", { alpha: false }); x.scale(k, k); x.fillStyle = paper; x.fillRect(0, 0, W, H); x.fillStyle = ink; x.textAlign = "center"; x.textBaseline = "middle"; x.font = font; x.fillText(text, W / 2, H / 2); return c; };
       // drawn large and averaged down: the browser's own small text is hinted and would not match the truth
       const truth = draw(K), src = canvas(W, H), sc = src.getContext("2d"), a = truth.getContext("2d").getImageData(0, 0, W * K, H * K).data, small = sc.createImageData(W, H);
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let c = 0; c < 4; c++) { let s = 0; for (let v = 0; v < K; v++) for (let u = 0; u < K; u++) s += a[((y * K + v) * W * K + x * K + u) * 4 + c]; small.data[(y * W + x) * 4 + c] = Math.round(s / K / K); }
       sc.putImageData(small, 0, 0);
-      rows.push(Object.assign({ name: font + " " + ink }, await score(R, src, truth, K, opts)));
+      rows.push(Object.assign({ name: font + " " + ink + " " + W + " px" }, await score(R, src, truth, K, opts)));
     }
     return { total: total(rows), rows };
   };
