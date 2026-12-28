@@ -706,3 +706,23 @@ html[lang="ar"] body{font-family:var(--font-ui)}
 .app .app-progress .box, .app .app-dialog .box { color: var(--text); }
 .app .app-progress { background: rgba(13, 20, 36, .55); }
 [dir="rtl"] .ed-back > span[aria-hidden] { display: inline-block; transform: scaleX(-1); }
+
+/* ---------- Several pictures at once: covers the editor ---------- */
+.batch { z-index: 210; }
+.batch .app-bar h2 { flex: 1; min-width: 0; font-size: 18px; font-weight: 600; outline: none; }
+.batch .btn-outline { background: none; color: var(--ed-text); border-color: var(--ed-line); padding: 7px 14px; font-size: 14px; }
+.batch .btn-primary { background: var(--ed-accent); color: var(--ed-on-accent); }
+.batch .btn-primary:hover:not(:disabled) { background: var(--ed-accent-hover); }
+.batch .btn:disabled { opacity: .45; cursor: default; }
+.batch .batch-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 20px; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; align-content: start; }
+.batch-item { min-width: 0; display: grid; align-content: start; gap: 4px; padding: 10px; background: var(--ed-panel); border: 1px solid var(--ed-line); border-radius: 12px; font-size: 14px; }
+.batch-item img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; border-radius: 8px; background: var(--ed-card); margin-bottom: 4px; }
+.batch-item img[src] { background: #fff; }
+.batch-item bdi { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[dir="rtl"] .batch-item bdi { text-align: right; }
+.batch-item span { font-size: 13px; color: var(--ed-muted); }
+.batch-item[data-state="busy"] { border-color: var(--ed-accent); }
+.batch-item[data-state="bad"] { border-style: dashed; border-color: var(--ed-muted); }
+.batch-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 14px 20px; background: var(--ed-panel); border-top: 1px solid var(--ed-line); font-size: 14px; }
+.batch-foot [role="status"] { flex: 1; min-width: 160px; }
+.batch-foot select, .batch-foot select[data-dl-format] { width: auto; margin: 0 6px; padding: 6px 8px; font: inherit; background: var(--ed-card); color: var(--ed-text); border: 1px solid var(--ed-line); border-radius: 8px; }

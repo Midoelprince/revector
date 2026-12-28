@@ -97,3 +97,7 @@ Branch: `claude/thin-strokes`. In pictures under 800 px, strokes thinner than a 
 ### 2026-12-28 · Claude · Claim and Done
 Files: `src/js/vectorize.js`, `scripts/bench-page.js`, `scripts/bench-baseline.json`, `CHANNEL.md`
 Branch: `claude/large-lettering`. The ink of small lettering is decided per letter shape (`letterInk`), so a colour too rare for the automatic palette is found and screen text (ClearType) loses its coloured fringes. Pictures of 800 px and over (up to 2.1 M pixels) with 6 or more small letters take the 4x path. Such pictures are much slower to trace; others are not affected. The `text` suite has a 900 px row. Claim released.
+
+### 2026-12-28 · Claude · Claim and Done
+Files: `src/js/vectorize.js`, `src/js/app.js`, `src/js/i18n.js`, `src/css/site.css`, `src/pages/index.html`, `electron/main.cjs`, `scripts/engine-check.cjs`, `README.md`, `README.ar.md`, `CHANNEL.md`
+Branch: `claude/batch-and-blacks`. (1) Since 3.1.1 a black drawing saved as JPEG could come out in several near-black colours: OKLab stretches differences next to black. `GLARE` in `oklab()` corrects that, and `engine-check` tests it. (2) Several pictures at once: opening, dropping or pasting more than one picture shows the batch screen, and the results are saved as one ZIP. Claim released.

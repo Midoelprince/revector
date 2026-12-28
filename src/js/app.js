@@ -26,6 +26,27 @@
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${result.width} ${result.height}" width="${result.width}" height="${result.height}" fill-rule="evenodd" preserveAspectRatio="none">${parts.join("")}</svg>`;
   }
 
+  // A ZIP file without compression.
+  // shortcut: no ZIP64, so under 4 GB and 65,535 files
+  function zip(files) {
+    const table = new Uint32Array(256).map((_, i) => { for (let k = 0; k < 8; k++) i = i & 1 ? 0xEDB88320 ^ (i >>> 1) : i >>> 1; return i; });
+    const crc = (b) => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = table[(c ^ b[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
+    const now = new Date(), time = now.getHours() << 11 | now.getMinutes() << 5 | now.getSeconds() >> 1, day = (now.getFullYear() - 1980) << 9 | (now.getMonth() + 1) << 5 | now.getDate();
+    // each field is [value, bytes]
+    const pack = (fields) => { const v = new DataView(new ArrayBuffer(fields.reduce((n, f) => n + f[1], 0))); let p = 0; for (const [x, n] of fields) { if (n === 2) v.setUint16(p, x, true); else v.setUint32(p, x, true); p += n; } return new Uint8Array(v.buffer); };
+    const body = [], index = [];
+    let at = 0, indexSize = 0;
+    for (const { name, bytes } of files) {
+      const label = new TextEncoder().encode(name);
+      const shared = [[20, 2], [0x0800, 2], [0, 2], [time, 2], [day, 2], [crc(bytes), 4], [bytes.length, 4], [bytes.length, 4], [label.length, 2], [0, 2]]; // 0x0800: the name is UTF-8
+      const head = pack([[0x04034B50, 4], ...shared]);
+      const entry = pack([[0x02014B50, 4], [20, 2], ...shared, [0, 2], [0, 2], [0, 2], [0, 4], [at, 4]]);
+      body.push(head, label, bytes); index.push(entry, label);
+      at += head.length + label.length + bytes.length; indexSize += entry.length + label.length;
+    }
+    return new Blob([...body, ...index, pack([[0x06054B50, 4], [0, 2], [0, 2], [files.length, 2], [files.length, 2], [indexSize, 4], [at, 4], [0, 2]])], { type: "application/zip" });
+  }
+
   // ======================= Example inspector =======================
   const insp = $("[data-inspector]");
   if (insp && EX) {
@@ -157,11 +178,12 @@
     const statusEls = $$(".dropzone-status");
     // Pictures are traced at their own size; only pictures larger than this on a side are reduced.
     const MAX = 4096;
+    const DEFAULTS = { colors: 0, detail: 2, corners: 2, layering: "cutouts", iconLogoMode: false, shapes: true };
     const st = {
       name: "image", orig: null, trace: null, imageId: 0, result: null,
       clusters: null, cells: [], hidden: new Set(),
       mode: "split", view: { s: 1, tx: 0, ty: 0 }, seam: 0.5,
-      opts: { colors: 0, detail: 2, corners: 2, layering: "cutouts", iconLogoMode: false, shapes: true },
+      opts: Object.assign({}, DEFAULTS),
       pick: -1, history: [], hIdx: -1, pendingHidden: null, commitOnDone: false,
       gapFill: false, gradients: true, strokes: false, edit: false, crop: false, job: 0, needFit: false,
       symmetry: false, merging: false, selected: new Set()
@@ -530,20 +552,20 @@
       v.tx = cx - (cx - v.tx) * (ns / v.s); v.ty = cy - (cy - v.ty) * (ns / v.s); v.s = ns; applyView();
     }
 
+    function fitToMax(canvas) {
+      const m = Math.max(canvas.width, canvas.height);
+      // Never upscale: small pictures are traced at their own size (no 3x blow-up).
+      if (m <= MAX) return canvas;
+      const sc = MAX / m, t = document.createElement("canvas");
+      t.width = Math.max(1, Math.round(canvas.width * sc)); t.height = Math.max(1, Math.round(canvas.height * sc));
+      const c = t.getContext("2d", { willReadFrequently: true }); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(canvas, 0, 0, t.width, t.height);
+      return t;
+    }
     function setSource(canvas, name, keepFull) {
       st.name = (name || "image").replace(/\.[a-z0-9]+$/i, "");
       st.orig = canvas;
       if (!keepFull) { st.fullOrig = canvas; st.fullName = name || "image"; }
-      const m = Math.max(canvas.width, canvas.height);
-      // Never upscale: small pictures are traced at their own size (no 3x blow-up).
-      const sc = m > MAX ? MAX / m : 1;
-      if (sc === 1) st.trace = canvas;
-      else {
-        const t = document.createElement("canvas");
-        t.width = Math.max(1, Math.round(canvas.width * sc)); t.height = Math.max(1, Math.round(canvas.height * sc));
-        const c = t.getContext("2d", { willReadFrequently: true }); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(canvas, 0, 0, t.width, t.height);
-        st.trace = t;
-      }
+      st.trace = fitToMax(canvas);
       st.rawTrace = st.trace;
       st.imageId++; st.clusters = null; st.cells = []; st.result = null; localSession = null; st.needFit = true;
       st.history = []; st.hIdx = -1; st.pick = -1; updateHistoryButtons();
@@ -563,33 +585,40 @@
     }
     function openCanvas(canvas, name) { setSource(canvas, name); open(); requestAnimationFrame(() => run(true)); }
 
+    const isPicture = (file) => /^image\//.test(file.type) || /\.(png|jpe?g|gif|bmp|webp)$/i.test(file.name || "");
+    async function readPicture(file) {
+      let bmp;
+      try { bmp = await createImageBitmap(file); }
+      catch (e) {
+        const url = URL.createObjectURL(file);
+        try { bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; }); }
+        finally { URL.revokeObjectURL(url); }
+      }
+      const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
+      const cx = c.getContext("2d");
+      if (!bmp.width || !bmp.height || !cx) throw new Error("size"); // empty, or larger than the browser's canvas limit
+      cx.drawImage(bmp, 0, 0);
+      if (bmp.close) bmp.close();
+      return c;
+    }
     async function openFile(file) {
       if (!file) return;
       // With the editor open the drop zone's status line is hidden behind it, so errors also
       // show in the editor's own error dialog.
       const fail = (text) => { status(text); if (!root.hidden && showError) showError(text); };
-      if (!/^image\//.test(file.type) && !/\.(png|jpe?g|gif|bmp|webp)$/i.test(file.name || "")) { fail(T("That file isn't a picture. Try PNG, JPG, GIF, BMP or WebP.")); return; }
+      if (!isPicture(file)) { fail(T("That file isn't a picture. Try PNG, JPG, GIF, BMP or WebP.")); return; }
       status(T("Loading") + " " + (file.name || "image") + "…");
       try {
-        let bmp;
-        try { bmp = await createImageBitmap(file); }
-        catch (e) {
-          const url = URL.createObjectURL(file);
-          try { bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; }); }
-          finally { URL.revokeObjectURL(url); }
-        }
-        if (!bmp.width || !bmp.height) { fail(T("Sorry, that picture couldn't be opened.")); return; }
-        const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
-        const cx = c.getContext("2d");
-        if (!cx) { fail(T("Sorry, that picture couldn't be opened.")); return; } // larger than the browser's canvas limit
-        cx.drawImage(bmp, 0, 0);
+        const c = await readPicture(file);
         status("");
         openCanvas(c, file.name || "pasted-image.png");
       } catch (e) { fail(T("Sorry, that picture couldn't be opened.")); }
     }
 
     // ---- inputs: pick, drop, paste ----
-    input.addEventListener("change", () => { openFile(input.files[0]); input.value = ""; });
+    // one picture opens in the editor; several, or any while the batch is open, go to the batch
+    const take = (files) => { if (files.length > 1 || (files.length && !bat.hidden)) addToBatch(files); else openFile(files[0]); };
+    input.addEventListener("change", () => { take(Array.from(input.files)); input.value = ""; });
     const pick = (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } input.click(); };
     $$("[data-pick]").forEach((b) => b.addEventListener("click", pick));
     $$("[data-dropzone]").forEach((dz) => {
@@ -606,13 +635,12 @@
     window.addEventListener("drop", (e) => {
       if (!isFileDrag(e)) return;
       e.preventDefault(); dragDepth = 0; zones.forEach((z) => z.classList.remove("drag"));
-      const f = e.dataTransfer.files && e.dataTransfer.files[0];
-      if (f) openFile(f);
+      take(Array.from(e.dataTransfer.files || []));
     });
     document.addEventListener("paste", (e) => {
       const items = e.clipboardData ? Array.from(e.clipboardData.items) : [];
-      const it = items.find((i) => i.kind === "file" && /^image\//.test(i.type));
-      if (it) { e.preventDefault(); openFile(it.getAsFile()); }
+      const files = items.filter((i) => i.kind === "file" && /^image\//.test(i.type)).map((i) => i.getAsFile());
+      if (files.length) { e.preventDefault(); take(files); }
     });
 
     // ---- view controls ----
@@ -805,7 +833,7 @@
     $("[data-undo]", root).addEventListener("click", undo);
     $("[data-redo]", root).addEventListener("click", redo);
     document.addEventListener("keydown", (e) => {
-      if (!root.classList.contains("open") || !(e.ctrlKey || e.metaKey)) return;
+      if (!bat.hidden || !root.classList.contains("open") || !(e.ctrlKey || e.metaKey)) return;
       if (e.target && e.target.tagName === "INPUT" && e.target.type === "text") return;
       const key = e.key.toLowerCase();
       if (key === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
@@ -821,41 +849,134 @@
     showError = (text) => { $("[data-error-text]", root).textContent = text; progress.classList.remove("on"); dialog("error", true); };
 
     // ---- downloads ----
-    function save(blob, ext) {
+    function save(blob, name) {
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob); a.download = `${st.name}.${ext}`;
+      a.href = URL.createObjectURL(blob); a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     }
-    const sel = $("[data-dl-format]", root);
-    if (sel) {
-      try { sel.value = localStorage.getItem("revector.format") || "eps"; } catch (e) { sel.value = "eps"; }
-      if (!sel.value) sel.value = "eps";
-      sel.addEventListener("change", () => { try { localStorage.setItem("revector.format", sel.value); } catch (e) {} });
+    // the editor and the batch share the chosen format
+    const formats = $$("[data-dl-format]"), sel = $("[data-dl-format]", root);
+    let format = "eps";
+    try { format = localStorage.getItem("revector.format") || "eps"; } catch (e) {}
+    formats.forEach((s) => {
+      s.value = format; if (!s.value) s.value = "eps";
+      s.addEventListener("change", () => { formats.forEach((x) => { x.value = s.value; }); try { localStorage.setItem("revector.format", s.value); } catch (e) {} });
+    });
+    async function exportBlob(kind, result, o) {
+      if (kind === "svg") return new Blob([R.toSVG(result, o)], { type: "image/svg+xml" });
+      if (kind === "pdf") return new Blob([R.toPDF(result, o)], { type: "application/pdf" });
+      if (kind === "dxf") return new Blob([R.toDXF(result, o)], { type: "application/dxf" });
+      if (kind !== "png") return new Blob([R.toEPS(result, o)], { type: "application/postscript" });
+      const img = new Image();
+      await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(R.toSVG(result, o)); });
+      const c = document.createElement("canvas"); c.width = o.width; c.height = o.height;
+      c.getContext("2d").drawImage(img, 0, 0, o.width, o.height);
+      return new Promise((ok, no) => c.toBlob((bl) => (bl ? ok(bl) : no(new Error("png"))), "image/png"));
     }
     $$("[data-dl]", root).forEach((b) => b.addEventListener("click", () => {
       if (!st.result) return;
       const o = { width: st.orig.width, height: st.orig.height, hidden: st.hidden, colors: layerColors(), transparent: layerTransparent(), strokes: false, gapFill: st.gapFill, gradients: st.gradients };
-      const kind = b.dataset.dl === "main" ? ((sel && sel.value) || "eps") : b.dataset.dl;
-      if (kind === "svg") save(new Blob([R.toSVG(st.result, o)], { type: "image/svg+xml" }), "svg");
-      else if (kind === "pdf") save(new Blob([R.toPDF(st.result, o)], { type: "application/pdf" }), "pdf");
-      else if (kind === "eps") save(new Blob([R.toEPS(st.result, o)], { type: "application/postscript" }), "eps");
-      else if (kind === "dxf") save(new Blob([R.toDXF(st.result, o)], { type: "application/dxf" }), "dxf");
-      else if (kind === "png") {
-        const img = new Image();
-        img.onload = () => {
-          const c = document.createElement("canvas"); c.width = o.width; c.height = o.height;
-          c.getContext("2d").drawImage(img, 0, 0, o.width, o.height);
-          c.toBlob((bl) => (bl ? save(bl, "png") : showError(T("Sorry, the PNG couldn't be made. Try SVG."))), "image/png");
-        };
-        img.onerror = () => showError(T("Sorry, the PNG couldn't be made. Try SVG."));
-        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(R.toSVG(st.result, o));
-      }
+      const kind = b.dataset.dl === "main" ? sel.value : b.dataset.dl, name = st.name;
+      exportBlob(kind, st.result, o).then((bl) => save(bl, `${name}.${kind}`), (e) => { if (kind !== "png") throw e; showError(T("Sorry, the PNG couldn't be made. Try SVG.")); });
     }));
+
+    // ---- batch: several pictures at once, traced one after the other with the default settings ----
+    // shortcut: one worker, use a few in parallel if large batches feel slow
+    const bat = $("#batch"), batList = $("[data-batch-list]", bat), batStatus = $("[data-batch-status]", bat), batSave = $("[data-batch-save]", bat), batColors = $("[data-batch-colors]", bat);
+    let batItems = [], batJob = 0, batBusy = false, batWorker = null, batWorkerOk = true, batSaving = false;
+    function traceInBatch(image) {
+      const options = Object.assign({}, DEFAULTS, { colors: +batColors.value });
+      return new Promise((ok, no) => {
+        const here = () => setTimeout(() => { try { ok(R.trace(image, options)); } catch (e) { no(e); } }, 30);
+        if (!batWorkerOk) return here();
+        try { if (!batWorker) batWorker = new Worker("/assets/js/worker.js"); }
+        catch (e) { batWorkerOk = false; return here(); }
+        batWorker.onerror = () => { batWorker = null; batWorkerOk = false; here(); };
+        batWorker.onmessage = (e) => { if (e.data.type === "done") ok(e.data.result); else if (e.data.type === "error") no(new Error(e.data.message)); };
+        batWorker.postMessage({ type: "image", imageId: 1, image });
+        batWorker.postMessage({ type: "trace", id: 1, imageId: 1, options });
+      });
+    }
+    const batExport = (it, kind) => exportBlob(kind, it.result, { width: it.width, height: it.height, hidden: new Set(), colors: it.result.layers.map((L) => L.color), transparent: new Set(), strokes: false, gapFill: false, gradients: true });
+    function renderBatch() {
+      const n = (k, one, many) => (window.tCount ? window.tCount(k, one, many) : `${k} ${T(k === 1 ? one : many)}`);
+      batItems.forEach((it) => {
+        it.row.dataset.state = it.state;
+        it.note.textContent = it.state === "done" ? `${n(it.result.stats.colors, "color", "colors")} · ${n(it.result.stats.shapes, "shape", "shapes")}` : T({ wait: "Waiting", busy: "Tracing shapes…", bad: "Sorry, that picture couldn't be opened." }[it.state]);
+      });
+      const done = batItems.filter((it) => it.state === "done").length, left = batItems.some((it) => it.state === "wait" || it.state === "busy");
+      if (!batSaving) batStatus.textContent = `${T(left ? "Tracing shapes…" : "Done")} ${done} / ${batItems.length}`;
+      batSave.disabled = left || !done || batSaving;
+    }
+    function dropThumb(it) { if (it.thumb.src) { URL.revokeObjectURL(it.thumb.src); it.thumb.removeAttribute("src"); } }
+    async function runBatch() {
+      if (batBusy) return;
+      batBusy = true;
+      const job = batJob;
+      let it;
+      while ((it = batItems.find((x) => x.state === "wait"))) {
+        it.state = "busy"; renderBatch();
+        let next = "bad";
+        try {
+          if (!isPicture(it.file)) throw new Error("type");
+          const canvas = await readPicture(it.file);
+          const img = imageDataOf(fitToMax(canvas));
+          if (job !== batJob) return;
+          const result = await traceInBatch({ width: img.width, height: img.height, data: img.data });
+          if (job !== batJob) return;
+          Object.assign(it, { result, width: canvas.width, height: canvas.height });
+          const preview = await batExport(it, "svg");
+          if (job !== batJob) return;
+          it.thumb.src = URL.createObjectURL(preview);
+          next = "done";
+        } catch (e) { if (job !== batJob) return; }
+        it.state = next; renderBatch();
+      }
+      batBusy = false;
+    }
+    function stopBatch() { batJob++; batBusy = false; if (batWorker) { batWorker.terminate(); batWorker = null; } batItems.forEach(dropThumb); }
+    function addToBatch(files) {
+      if (bat.hidden) {
+        bat.hidden = false; bat.classList.add("open"); document.documentElement.style.overflow = "hidden";
+        $("[data-batch-title]", bat).focus();
+      }
+      files.forEach((file) => {
+        const row = document.createElement("li"), thumb = document.createElement("img"), name = document.createElement("bdi"), note = document.createElement("span");
+        row.className = "batch-item"; thumb.alt = ""; name.textContent = file.name || "image";
+        row.append(thumb, name, note); batList.append(row);
+        batItems.push({ file, state: "wait", row, thumb, note });
+      });
+      renderBatch(); runBatch();
+    }
+    function closeBatch() {
+      stopBatch(); batItems = []; batList.textContent = ""; batColors.value = "0";
+      bat.hidden = true; bat.classList.remove("open");
+      if (root.hidden) document.documentElement.style.overflow = "";
+    }
+    $("[data-batch-close]", bat).addEventListener("click", closeBatch);
+    batColors.addEventListener("change", () => { stopBatch(); batItems.forEach((it) => { if (it.state !== "bad") it.state = "wait"; }); renderBatch(); runBatch(); });
+    batSave.addEventListener("click", async () => {
+      const kind = $("[data-dl-format]", bat).value, job = batJob, used = new Set(), files = [];
+      let failed = 0;
+      batSaving = true; renderBatch(); batStatus.textContent = T("Saving…");
+      for (const it of batItems.filter((x) => x.state === "done")) {
+        const base = (it.file.name || "image").replace(/\.[a-z0-9]+$/i, "");
+        let name = `${base}.${kind}`;
+        for (let k = 2; used.has(name.toLowerCase()); k++) name = `${base}-${k}.${kind}`;
+        used.add(name.toLowerCase());
+        try { files.push({ name, bytes: new Uint8Array(await (await batExport(it, kind)).arrayBuffer()) }); } catch (e) { failed++; }
+      }
+      batSaving = false;
+      if (job !== batJob) { renderBatch(); return; }
+      if (files.length) save(zip(files), "revector.zip");
+      renderBatch();
+      if (failed) batStatus.textContent = `${T("Pictures that couldn't be saved:")} ${failed}`;
+    });
 
     $("[data-app-close]", root).addEventListener("click", () => close(false));
     document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || !root.classList.contains("open")) return;
+      if (e.key !== "Escape" || !bat.hidden || !root.classList.contains("open")) return;
       const openDialog = $(".app-dialog:not([hidden])", root);
       if (openDialog) { openDialog.hidden = true; return; }
       if (!pop.hidden) { closePop(); return; }
@@ -866,6 +987,7 @@
     window.addEventListener("popstate", () => { if (root.classList.contains("open") && location.hash !== "#app") close(true); });
     window.addEventListener("resize", () => { if (root.classList.contains("open")) fit(); });
     window.addEventListener("langchange", () => {
+      renderBatch();
       syncControls();
       setCrop(st.crop);
       if (st.result) { render(); renderSwatches(); }
