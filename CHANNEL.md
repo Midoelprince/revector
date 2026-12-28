@@ -93,3 +93,7 @@ Branch: `claude/grid-to-arc`. The new identity is in the site, the editor, the W
 ### 2026-12-28 · Claude · Claim and Done
 Files: `src/js/vectorize.js`, `scripts/bench.mjs`, `scripts/bench-page.js`, `scripts/bench-baseline.json`, `CHANNEL.md`
 Branch: `claude/thin-strokes`. In pictures under 800 px, strokes thinner than a pixel (small lettering) are kept whole, and pale lettering gets its real ink colour. New `text` suite in `npm run bench`. Examples take about 20-25% longer. Not solved: small lettering in pictures of 800 px and over, and lettering whose colour is too rare for the automatic palette (both as in 4.0.0). Claim released.
+
+### 2026-12-28 · Claude · Claim and Done
+Files: `src/js/vectorize.js`, `scripts/bench-page.js`, `scripts/bench-baseline.json`, `CHANNEL.md`
+Branch: `claude/large-lettering`. The ink of small lettering is decided per letter shape (`letterInk`), so a colour too rare for the automatic palette is found and screen text (ClearType) loses its coloured fringes. Pictures of 800 px and over (up to 2.1 M pixels) with 6 or more small letters take the 4x path. Such pictures are much slower to trace; others are not affected. The `text` suite has a 900 px row. Claim released.
